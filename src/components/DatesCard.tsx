@@ -3,6 +3,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
   closeDatePoll,
+  deleteDateOption,
+  friendlyError,
   lockDates,
   openDatePoll,
   proposeDateOption,
@@ -11,7 +13,16 @@ import {
   type DecideData,
   type Vote,
 } from "@/lib/decide";
-import { bestFits, buildMonths, formatFullDay, formatRange } from "@/lib/dateOverlap";
+import {
+  bestFits,
+  buildMonths,
+  daysBetween,
+  formatFullDay,
+  formatRange,
+  isValidDay,
+  MAX_DAY,
+  MIN_DAY,
+} from "@/lib/dateOverlap";
 import { tally, votersOf } from "@/lib/tally";
 import { VoteButtons } from "./VoteButtons";
 import type { TripMember, TripSummary } from "./types";
@@ -31,12 +42,14 @@ type Props = {
 const field = "w-full rounded-md border border-neutral-300 px-3 py-2";
 const primary = "min-h-11 rounded-md bg-black px-4 text-white disabled:opacity-50";
 const secondary = "min-h-11 rounded-md border border-neutral-300 px-3 text-sm disabled:opacity-50";
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onTripChanged }: Props) {
   const { poll, availability, options, optionVotes } = data;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const open = trip.status === "planning" || trip.status === "locked";
   const locked = trip.status === "locked";
@@ -75,7 +88,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
       if (alsoTrip) onTripChanged();
     } catch (err) {
       console.error(fallback, err);
-      setError(fallback);
+      setError(friendlyError(err, fallback));
     } finally {
       setBusy(false);
     }
@@ -91,7 +104,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
       await onChanged();
     } catch (err) {
       console.error("Could not save your day", err);
-      setError("Could not save that day. Please try again.");
+      setError(friendlyError(err, "Could not save that day. Please try again."));
     } finally {
       setPending((p) => {
         const rest = { ...p };
@@ -108,8 +121,12 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
     const end = String(f.get("end") ?? "");
     const nights = Number(String(f.get("nights") ?? "").trim());
     if (!start || !end) return setError("Choose the first and last day of the window.");
-    if (end < start) return setError("The window must end on or after the day it starts.");
-    const span = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
+    if (!isValidDay(start) || !isValidDay(end)) {
+      return setError("Use dates between the years 2000 and 2100, like 2027-05-01.");
+    }
+    const span = daysBetween(start, end);
+    if (Number.isNaN(span)) return setError("Those dates don't look right. Please check them.");
+    if (span < 0) return setError("The window must end on or after the day it starts.");
     if (span > 366) return setError("The window can be at most a year long.");
     if (!Number.isInteger(nights) || nights < 1 || nights > 60) {
       return setError("Trip length must be a whole number of nights from 1 to 60.");
@@ -141,11 +158,11 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
             </p>
             <label className="flex flex-col gap-1">
               Window start
-              <input name="start" type="date" className={field} />
+              <input name="start" type="date" min={MIN_DAY} max={MAX_DAY} className={field} />
             </label>
             <label className="flex flex-col gap-1">
               Window end
-              <input name="end" type="date" className={field} />
+              <input name="end" type="date" min={MIN_DAY} max={MAX_DAY} className={field} />
             </label>
             <label className="flex flex-col gap-1">
               Trip length (nights)
@@ -166,6 +183,11 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
           {months.map((m) => (
             <div key={m.key} className="mt-3">
               <h3 className="mb-1 text-sm font-medium">{m.label}</h3>
+              <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-xs text-neutral-500">
+                {WEEKDAYS.map((w) => (
+                  <span key={w}>{w}</span>
+                ))}
+              </div>
               <div className="grid grid-cols-7 gap-1">
                 {m.cells.map((day, i) =>
                   day === null ? (
@@ -175,8 +197,8 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                       key={day}
                       type="button"
                       aria-pressed={isFree(day)}
-                      aria-label={formatFullDay(day)}
-                      disabled={!open}
+                      aria-label={`${formatFullDay(day)}${counts[day] ? `, ${counts[day]} free` : ""}`}
+                      disabled={!open || pending[day] !== undefined}
                       onClick={() => toggleDay(day)}
                       className={`relative min-h-11 rounded-md border text-sm ${
                         isFree(day) ? "border-black bg-black text-white" : "border-neutral-300"
@@ -227,7 +249,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                           {isOrganizer && (
                             <button
                               type="button"
-                              aria-label={`Lock dates ${range}`}
+                              aria-label={`Lock best fit ${range}`}
                               disabled={busy}
                               onClick={() => run(() => lockDates(trip.id, f.start, f.end), "Could not lock the dates.", true)}
                               className={secondary}
@@ -297,6 +319,43 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                           Lock these dates
                         </button>
                       )}
+                      {(isOrganizer || o.created_by === me.id) &&
+                        (removing === o.id ? (
+                          <span className="flex flex-wrap items-center gap-2" role="group" aria-label={`Remove ${range}?`}>
+                            <span className="text-sm">Remove this?</span>
+                            <button
+                              type="button"
+                              aria-label={`Confirm removing ${range}`}
+                              disabled={busy}
+                              onClick={async () => {
+                                await run(() => deleteDateOption(o.id), "Could not remove that option.");
+                                setRemoving(null);
+                              }}
+                              className={secondary}
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Cancel removing ${range}`}
+                              disabled={busy}
+                              onClick={() => setRemoving(null)}
+                              className={secondary}
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Remove ${range}`}
+                            disabled={busy}
+                            onClick={() => setRemoving(o.id)}
+                            className={secondary}
+                          >
+                            Remove
+                          </button>
+                        ))}
                     </div>
                   )}
                 </li>

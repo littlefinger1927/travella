@@ -3,6 +3,8 @@
 import { useMemo, useState, type FormEvent } from "react";
 import {
   decideProposal,
+  deleteProposal,
+  friendlyError,
   proposePlace,
   voteProposal,
   type DecideData,
@@ -42,6 +44,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [removing, setRemoving] = useState<string | null>(null);
   const open = trip.status === "planning" || trip.status === "locked";
   const names = useMemo(() => new Map(members.map((m) => [m.id, m.display_name])), [members]);
 
@@ -54,7 +57,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
       return true;
     } catch (err) {
       console.error(fallback, err);
-      setError(fallback);
+      setError(friendlyError(err, fallback));
       return false;
     } finally {
       setBusy(false);
@@ -121,6 +124,8 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
             const votes = proposalVotes.filter((v) => v.proposal_id === p.id);
             const t = tally(votes);
             const mineVote = votes.find((v) => v.member_id === me.id);
+            // What the member has typed, else the reason they already saved.
+            const reason = reasons[p.id] ?? mineVote?.note ?? "";
             return (
               <li key={p.id} className="rounded-md border border-neutral-300 p-3" data-testid="proposal">
                 <p className="font-medium">
@@ -163,7 +168,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
                         placeholder="Add a reason (optional)"
                         maxLength={200}
                         autoComplete="off"
-                        value={reasons[p.id] ?? ""}
+                        value={reason}
                         onChange={(e) => setReasons((r) => ({ ...r, [p.id]: e.target.value }))}
                         className={field}
                       />
@@ -174,7 +179,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
                       disabled={busy}
                       onVote={(v: Vote) =>
                         void run(
-                          () => voteProposal(p.id, v, (reasons[p.id] ?? "").trim() || null),
+                          () => voteProposal(p.id, v, reason.trim() || null),
                           "Could not save your vote. Please try again.",
                         )
                       }
@@ -216,6 +221,45 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
                         )}
                       </div>
                     )}
+                    {(isOrganizer || p.proposed_by === me.id) &&
+                      (removing === p.id ? (
+                        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Remove ${p.title}?`}>
+                          <span className="text-sm">Remove this?</span>
+                          <button
+                            type="button"
+                            aria-label={`Confirm removing ${p.title}`}
+                            disabled={busy}
+                            onClick={async () => {
+                              await run(() => deleteProposal(p.id), "Could not remove it.");
+                              setRemoving(null);
+                            }}
+                            className={secondary}
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Cancel removing ${p.title}`}
+                            disabled={busy}
+                            onClick={() => setRemoving(null)}
+                            className={secondary}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${p.title}`}
+                            disabled={busy}
+                            onClick={() => setRemoving(p.id)}
+                            className={secondary}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
                   </div>
                 )}
               </li>

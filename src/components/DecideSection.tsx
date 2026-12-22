@@ -1,22 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { loadDecideData, type DecideData } from "@/lib/decide";
-import { useRealtimeRefresh } from "@/lib/realtime";
+import { useTripRealtime } from "@/lib/realtime";
 import { DatesCard } from "./DatesCard";
 import { PlacesCard } from "./PlacesCard";
 import type { TripMember, TripSummary } from "./types";
-
-const TABLES = [
-  "trips",
-  "members",
-  "date_polls",
-  "date_availability",
-  "date_options",
-  "date_option_votes",
-  "proposals",
-  "proposal_votes",
-] as const;
 
 type Props = {
   trip: TripSummary;
@@ -30,41 +19,51 @@ type Props = {
 export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }: Props) {
   const [data, setData] = useState<DecideData | null>(null);
   const [failed, setFailed] = useState(false);
+  const tripId = trip.id;
 
-  const reload = useCallback(async () => {
-    try {
-      setData(await loadDecideData(trip.id));
-      setFailed(false);
-    } catch (err) {
-      console.error("Could not load the polls", err);
-      setFailed(true);
-    }
-  }, [trip.id]);
+  // Only the most recent request may update the screen; older responses are dropped.
+  const requestCounter = useRef(0);
+  const latestRequest = useRef<Promise<void> | null>(null);
+  const mounted = useRef(true);
+  const dataRef = useRef<DecideData | null>(null);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const reload = useCallback((): Promise<void> => {
+    const id = ++requestCounter.current;
+    const request = (async () => {
       try {
-        const next = await loadDecideData(trip.id);
-        if (!active) return;
+        const next = await loadDecideData(tripId);
+        if (!mounted.current || id !== requestCounter.current) return;
+        dataRef.current = next;
         setData(next);
         setFailed(false);
       } catch (err) {
-        if (!active) return;
+        if (!mounted.current || id !== requestCounter.current) return;
         console.error("Could not load the polls", err);
+        // Keep whatever is already on screen; only the inline notice changes.
         setFailed(true);
       }
     })();
-    return () => {
-      active = false;
-    };
-  }, [trip.id]);
+    latestRequest.current = request;
+    // A superseded caller still waits for the newest data to land.
+    return request.then(() => (latestRequest.current !== request ? latestRequest.current ?? undefined : undefined));
+  }, [tripId]);
 
-  const onRealtime = useCallback(() => {
+  useEffect(() => {
     void reload();
-    onTripChanged();
-  }, [reload, onTripChanged]);
-  useRealtimeRefresh(`decide-${trip.id}`, TABLES, onRealtime);
+  }, [reload]);
+
+  useTripRealtime(tripId, {
+    onTripChanged,
+    onDataChanged: reload,
+    knowsRow: (id) => dataRef.current?.rowIds.has(id) ?? false,
+  });
 
   if (failed && !data) {
     return (
@@ -91,6 +90,14 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
   return (
     <div className="mt-6 flex flex-col gap-4">
       <h2 className="sr-only">Decide together</h2>
+      {failed && (
+        <p role="alert" className="rounded-md border border-neutral-300 bg-neutral-50 p-3 text-sm">
+          Could not refresh the latest changes. What you see may be out of date.{" "}
+          <button type="button" onClick={() => void reload()} className="underline">
+            Try again
+          </button>
+        </p>
+      )}
       <DatesCard
         trip={trip}
         members={members}
