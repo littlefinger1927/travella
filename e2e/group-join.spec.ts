@@ -40,13 +40,20 @@ test("organizer creates a trip and a friend joins with the invite link", async (
 
   // Organizer resets the link; the old one stops working
   await org.getByRole("button", { name: "Reset invite link" }).click();
+  await org.getByRole("button", { name: "Cancel" }).click();
+  await expect(org.getByTestId("invite-link")).toHaveValue(inviteUrl);
+  await org.getByRole("button", { name: "Reset invite link" }).click();
+  await expect(org.getByText("Everyone with the old link will be locked out")).toBeVisible();
+  await org.getByRole("button", { name: "Confirm" }).click();
   await expect(org.getByTestId("invite-link")).not.toHaveValue(inviteUrl);
-  const stranger = await (await browser.newContext()).newPage();
+  const strangerCtx = await browser.newContext();
+  const stranger = await strangerCtx.newPage();
   await stranger.goto(inviteUrl);
   await expect(stranger.getByText("This invite link is not valid any more")).toBeVisible();
 
   await orgCtx.close();
   await friendCtx.close();
+  await strangerCtx.close();
 });
 
 test("someone with no session cannot open a trip page and is not given an account", async ({ browser }) => {

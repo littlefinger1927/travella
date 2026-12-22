@@ -25,6 +25,8 @@ function TripHome() {
   const [state, setState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -104,13 +106,17 @@ function TripHome() {
 
   async function rotate() {
     setError(null);
+    setResetting(true);
     try {
       const { error: rpcError } = await supabase.rpc("rotate_invite_code", { p_trip: id });
       if (rpcError) throw rpcError;
+      setConfirmingReset(false);
       setReloads((n) => n + 1);
     } catch (err) {
       console.error("Could not reset the invite link", err);
       setError("Could not reset the invite link. Please try again.");
+    } finally {
+      setResetting(false);
     }
   }
 
@@ -179,10 +185,37 @@ function TripHome() {
         <p role="status" className="mt-2 min-h-5 text-sm text-neutral-700">
           {shareNote}
         </p>
-        {isOrganizer && (
-          <button onClick={rotate} className="mt-2 text-sm underline">
+        {isOrganizer && !confirmingReset && (
+          <button
+            type="button"
+            onClick={() => setConfirmingReset(true)}
+            className="mt-2 min-h-11 text-sm underline"
+          >
             Reset invite link
           </button>
+        )}
+        {isOrganizer && confirmingReset && (
+          <div className="mt-2 rounded-md border border-neutral-300 p-3">
+            <p>Reset link? Everyone with the old link will be locked out.</p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={rotate}
+                disabled={resetting}
+                className="min-h-11 rounded-md bg-black px-4 text-white disabled:opacity-50"
+              >
+                {resetting ? "Resetting..." : "Confirm"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(false)}
+                disabled={resetting}
+                className="min-h-11 rounded-md border border-neutral-300 px-4 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         )}
       </section>
 
