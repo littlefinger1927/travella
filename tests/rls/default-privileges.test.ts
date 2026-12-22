@@ -13,7 +13,25 @@ function psql(sql: string): string {
   ).trim();
 }
 
-describe("default function privileges", () => {
+function containerAvailable(): boolean {
+  try {
+    return (
+      execFileSync("docker", ["inspect", "-f", "{{.State.Running}}", container], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim() === "true"
+    );
+  } catch {
+    return false;
+  }
+}
+
+const available = containerAvailable();
+if (!available) {
+  console.warn(`Skipping default-privileges test: Docker container "${container}" is not running.`);
+}
+
+describe.skipIf(!available)("default function privileges", () => {
   it("does not let anon or PUBLIC execute a newly created function", () => {
     const out = psql(`
       begin;
