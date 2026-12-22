@@ -1,8 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { DecideSection } from "@/components/DecideSection";
 
 type Trip = {
   id: string;
@@ -13,8 +14,9 @@ type Trip = {
   invite_code: string;
   organizer_id: string;
   group_size: number | null;
+  status: "planning" | "locked" | "completed" | "cancelled";
 };
-type Member = { id: string; display_name: string; role: "organizer" | "member" };
+type Member = { id: string; user_id: string; display_name: string; role: "organizer" | "member" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,6 +28,7 @@ function TripHome() {
   const [state, setState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  const refreshTrip = useCallback(() => setReloads((n) => n + 1), []);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -86,7 +89,7 @@ function TripHome() {
         }
         const { data: m, error: membersError } = await supabase
           .from("members")
-          .select("id, display_name, role")
+          .select("id, user_id, display_name, role")
           .eq("trip_id", id)
           .order("created_at");
         if (membersError) throw membersError;
@@ -154,12 +157,13 @@ function TripHome() {
   }
 
   const isOrganizer = trip.organizer_id === userId;
+  const me = members.find((m) => m.user_id === userId) ?? null;
   const inviteUrl = `${window.location.origin}/join/${trip.invite_code}`;
   const overGroupSize = isOrganizer && trip.group_size !== null && members.length > trip.group_size;
   const dates = [trip.start_date, trip.end_date].filter(Boolean).join(" to ");
 
   return (
-    <main className="mx-auto max-w-xl p-6">
+    <main className="mx-auto max-w-2xl p-6">
       <h1 className="text-2xl font-semibold" data-testid="trip-name">{trip.name}</h1>
       <p className="text-neutral-600">
         {[trip.destination, dates].filter(Boolean).join(" · ")}
@@ -238,6 +242,16 @@ function TripHome() {
           ))}
         </ul>
       </section>
+
+      {me && (
+        <DecideSection
+          trip={trip}
+          members={members}
+          me={me}
+          isOrganizer={isOrganizer}
+          onTripChanged={refreshTrip}
+        />
+      )}
 
       {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
     </main>
