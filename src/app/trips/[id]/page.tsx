@@ -33,6 +33,8 @@ function TripHome() {
   const [resetting, setResetting] = useState(false);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set once the trip has loaded, so a later failed background reload keeps the page.
+  const loadedOnce = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -96,11 +98,13 @@ function TripHome() {
         if (!active) return;
         setTrip(t as Trip);
         setMembers((m ?? []) as Member[]);
+        loadedOnce.current = true;
         setState("ready");
       } catch (err) {
         if (!active) return;
         console.error("Could not load the trip", err);
-        setState("error");
+        // A failed refresh must not replace a trip that is already on screen.
+        if (!loadedOnce.current) setState("error");
       }
     })();
     return () => {

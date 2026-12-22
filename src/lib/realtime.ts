@@ -1,26 +1,94 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { supabase } from "./supabase";
 
+export type TableFilter = {
+  table: string;
+  /** Server-side filter so a subscriber only receives rows of their own trip. */
+  filter: string;
+  /** Whether a change should also reload the trip itself (trip and member list). */
+  tripLevel: boolean;
+};
+
+/** Tables whose DELETE events cannot be filtered by trip: only the opaque row id is sent. */
+export const DELETE_TABLES = [
+  "date_polls",
+  "date_availability",
+  "date_options",
+  "date_option_votes",
+  "proposals",
+  "proposal_votes",
+] as const;
+
+export function tripFilters(tripId: string): TableFilter[] {
+  const byTrip = (table: string): TableFilter => ({ table, filter: `trip_id=eq.${tripId}`, tripLevel: false });
+  return [
+    { table: "trips", filter: `id=eq.${tripId}`, tripLevel: true },
+    { table: "members", filter: `trip_id=eq.${tripId}`, tripLevel: true },
+    byTrip("date_polls"),
+    byTrip("date_options"),
+    byTrip("proposals"),
+    byTrip("date_availability"),
+    byTrip("date_option_votes"),
+    byTrip("proposal_votes"),
+  ];
+}
+
+type Handlers = {
+  /** The trip itself or its member list changed. */
+  onTripChanged: () => void;
+  /** Anything in the trip changed: reload the poll data. */
+  onDataChanged: () => void;
+  /** True if a deleted row id belongs to data this client has loaded. */
+  knowsRow: (id: string) => boolean;
+};
+
 /**
- * Calls `onChange` (debounced) whenever any row changes in the given tables.
- * Row-level security still applies, so a subscriber only hears about rows they may read.
- * Pass a module-level constant for `tables` and a stable `onChange` (useCallback).
+ * Subscribes to one trip's changes.
+ *
+ * Inserts and updates are filtered on the server (`trip_id=eq.<trip>`; `id=eq.<trip>` for trips),
+ * and row-level security still applies to them. Supabase realtime does not apply filters or RLS to
+ * DELETE events, so filtered subscriptions never receive deletes. To still hear about removals, an
+ * unfiltered DELETE listener is added per table; it only carries the opaque row id (nothing about
+ * trips, members or dates) and only triggers a reload when that id is one this client has loaded.
+ *
+ * `handlers` may change on every render; the latest ones are always used.
  */
-export function useRealtimeRefresh(channelName: string, tables: readonly string[], onChange: () => void) {
+export function useTripRealtime(tripId: string, handlers: Handlers) {
+  const latest = useRef(handlers);
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const fire = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(onChange, 200);
+    latest.current = handlers;
+  });
+
+  useEffect(() => {
+    let tripTimer: ReturnType<typeof setTimeout> | null = null;
+    let dataTimer: ReturnType<typeof setTimeout> | null = null;
+    const fireTrip = () => {
+      if (tripTimer) clearTimeout(tripTimer);
+      tripTimer = setTimeout(() => latest.current.onTripChanged(), 200);
     };
-    const channel = supabase.channel(channelName);
-    for (const table of tables) {
-      channel.on("postgres_changes", { event: "*", schema: "public", table }, fire);
+    const fireData = () => {
+      if (dataTimer) clearTimeout(dataTimer);
+      dataTimer = setTimeout(() => latest.current.onDataChanged(), 200);
+    };
+
+    const channel = supabase.channel(`decide-${tripId}`);
+    for (const { table, filter, tripLevel } of tripFilters(tripId)) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, () => {
+        if (tripLevel) fireTrip();
+        fireData();
+      });
+    }
+    for (const table of DELETE_TABLES) {
+      channel.on("postgres_changes", { event: "DELETE", schema: "public", table }, (payload) => {
+        const id = (payload.old as { id?: unknown } | undefined)?.id;
+        if (typeof id === "string" && latest.current.knowsRow(id)) fireData();
+      });
     }
     channel.subscribe();
     return () => {
-      if (timer) clearTimeout(timer);
+      if (tripTimer) clearTimeout(tripTimer);
+      if (dataTimer) clearTimeout(dataTimer);
       void supabase.removeChannel(channel);
     };
-  }, [channelName, tables, onChange]);
+  }, [tripId]);
 }

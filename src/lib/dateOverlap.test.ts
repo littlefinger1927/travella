@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addDays, bestFits, buildMonths, formatFullDay, formatRange } from "./dateOverlap";
+import {
+  addDays,
+  bestFits,
+  buildMonths,
+  daysBetween,
+  formatFullDay,
+  formatRange,
+  isValidDay,
+} from "./dateOverlap";
 
 describe("addDays", () => {
   it("crosses month and year boundaries", () => {
@@ -86,5 +94,59 @@ describe("formatters", () => {
   it("formats days and ranges without timezone drift", () => {
     expect(formatFullDay("2027-05-03")).toBe("May 3, 2027");
     expect(formatRange("2027-05-04", "2027-05-07")).toBe("May 4 to May 7");
+  });
+});
+
+describe("date validation and robustness", () => {
+  it("accepts only real YYYY-MM-DD days from 2000 to 2100", () => {
+    for (const ok of ["2000-01-01", "2027-05-04", "2028-02-29", "2100-12-31"]) expect(isValidDay(ok)).toBe(true);
+    for (const bad of [
+      "12345-05-01",
+      "1999-12-31",
+      "2101-01-01",
+      "2027-02-30",
+      "2027-13-01",
+      "2027-5-4",
+      "",
+      "not a date",
+      null,
+      undefined,
+      20270504,
+    ]) {
+      expect(isValidDay(bad), String(bad)).toBe(false);
+    }
+  });
+
+  it("computes spans and returns NaN for invalid input", () => {
+    expect(daysBetween("2027-05-01", "2027-05-04")).toBe(3);
+    expect(daysBetween("2027-05-04", "2027-05-01")).toBe(-3);
+    expect(daysBetween("12345-05-01", "2027-05-01")).toBeNaN();
+  });
+
+  it("addDays throws a clear error only for input that is not a date", () => {
+    expect(() => addDays("12345-05-01", 1)).toThrow(/invalid date/);
+    expect(() => addDays("garbage", 1)).toThrow(/invalid date/);
+    expect(() => addDays("2027-05-01", Number.NaN)).toThrow(/invalid date/);
+    expect(addDays("2100-12-31", 1)).toBe("2101-01-01");
+  });
+
+  it("never throws from the calendar helpers on bad windows", () => {
+    expect(buildMonths("12345-05-01", "12345-06-01")).toEqual([]);
+    expect(buildMonths("2027-06-01", "2027-05-01")).toEqual([]);
+    expect(buildMonths("2000-01-01", "2100-12-31")).toEqual([]);
+    expect(
+      bestFits({ windowStart: "12345-05-01", windowEnd: "2027-06-01", nights: 1, memberIds: ["a"], availability: {} }),
+    ).toEqual([]);
+    expect(
+      bestFits({ windowStart: "2027-05-01", windowEnd: "2027-05-04", nights: 0, memberIds: ["a"], availability: {} }),
+    ).toEqual([]);
+    expect(formatFullDay("12345-05-01")).toBe("12345-05-01");
+    expect(formatRange("garbage", "2027-05-01")).toBe("garbage to May 1");
+  });
+
+  it("builds a window ending on the last supported day without throwing", () => {
+    const months = buildMonths("2100-12-01", "2100-12-31");
+    expect(months).toHaveLength(1);
+    expect(months[0].cells.filter(Boolean)).toHaveLength(31);
   });
 });

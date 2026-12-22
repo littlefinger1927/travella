@@ -1,7 +1,9 @@
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendlyError";
 import type { Vote } from "./tally";
 
 export type { Vote };
+export { friendlyError };
 
 export type DatePoll = {
   id: string;
@@ -12,7 +14,7 @@ export type DatePoll = {
   status: "open" | "closed";
 };
 export type DateOption = { id: string; start_date: string; end_date: string; created_by: string };
-export type OptionVote = { option_id: string; member_id: string; vote: Vote };
+export type OptionVote = { id?: string; option_id: string; member_id: string; vote: Vote };
 export type Proposal = {
   id: string;
   kind: "place" | "activity" | "stay";
@@ -22,7 +24,7 @@ export type Proposal = {
   status: "proposed" | "confirmed" | "rejected";
   proposed_by: string;
 };
-export type ProposalVote = { proposal_id: string; member_id: string; vote: Vote; note: string | null };
+export type ProposalVote = { id?: string; proposal_id: string; member_id: string; vote: Vote; note: string | null };
 
 export type DecideData = {
   poll: DatePoll | null;
@@ -32,6 +34,8 @@ export type DecideData = {
   optionVotes: OptionVote[];
   proposals: Proposal[];
   proposalVotes: ProposalVote[];
+  /** Ids of every row loaded, so a realtime DELETE (which cannot be filtered by trip) can be matched. */
+  rowIds: ReadonlySet<string>;
 };
 
 type Query<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
@@ -54,15 +58,15 @@ export async function loadDecideData(tripId: string): Promise<DecideData> {
 
   const [days, optionVotes, proposalVotes] = await Promise.all([
     poll
-      ? rows<{ member_id: string; day: string }>(
-          supabase.from("date_availability").select("member_id, day").eq("poll_id", poll.id),
+      ? rows<{ id: string; member_id: string; day: string }>(
+          supabase.from("date_availability").select("id, member_id, day").eq("poll_id", poll.id),
         )
-      : Promise.resolve([] as { member_id: string; day: string }[]),
+      : Promise.resolve([] as { id: string; member_id: string; day: string }[]),
     options.length
       ? rows<OptionVote>(
           supabase
             .from("date_option_votes")
-            .select("option_id, member_id, vote")
+            .select("id, option_id, member_id, vote")
             .in("option_id", options.map((o) => o.id)),
         )
       : Promise.resolve([] as OptionVote[]),
@@ -70,7 +74,7 @@ export async function loadDecideData(tripId: string): Promise<DecideData> {
       ? rows<ProposalVote>(
           supabase
             .from("proposal_votes")
-            .select("proposal_id, member_id, vote, note")
+            .select("id, proposal_id, member_id, vote, note")
             .in("proposal_id", proposals.map((p) => p.id)),
         )
       : Promise.resolve([] as ProposalVote[]),
@@ -79,7 +83,13 @@ export async function loadDecideData(tripId: string): Promise<DecideData> {
   const availability: Record<string, string[]> = {};
   for (const { member_id, day } of days) (availability[member_id] ??= []).push(day);
 
-  return { poll, availability, options, optionVotes, proposals, proposalVotes };
+  const rowIds = new Set<string>();
+  if (poll) rowIds.add(poll.id);
+  for (const r of [...days, ...options, ...optionVotes, ...proposals, ...proposalVotes]) {
+    if (r.id) rowIds.add(r.id);
+  }
+
+  return { poll, availability, options, optionVotes, proposals, proposalVotes, rowIds };
 }
 
 async function call(fn: string, args: Record<string, unknown>) {
@@ -110,3 +120,5 @@ export const voteProposal = (proposal: string, vote: Vote, note: string | null) 
   call("vote_proposal", { p_proposal: proposal, p_vote: vote, p_note: note });
 export const decideProposal = (proposal: string, status: Proposal["status"]) =>
   call("decide_proposal", { p_proposal: proposal, p_status: status });
+export const deleteDateOption = (option: string) => call("delete_date_option", { p_option: option });
+export const deleteProposal = (proposal: string) => call("delete_proposal", { p_proposal: proposal });
