@@ -3,7 +3,6 @@
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { ensureGuestSession } from "@/lib/session";
 
 type Trip = {
   id: string;
@@ -63,7 +62,13 @@ function TripHome() {
           setState("denied");
           return;
         }
-        const uid = await ensureGuestSession();
+        const { data: sessionData } = await supabase.auth.getSession();
+        const uid = sessionData.session?.user.id ?? null;
+        if (!uid) {
+          // No session means no membership: nothing to query, and no throwaway account.
+          setState("denied");
+          return;
+        }
         const { data: t, error: tripError } = await supabase
           .from("trips")
           .select("*")

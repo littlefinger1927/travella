@@ -48,3 +48,33 @@ test("organizer creates a trip and a friend joins with the invite link", async (
   await orgCtx.close();
   await friendCtx.close();
 });
+
+test("someone with no session cannot open a trip page and is not given an account", async ({ browser }) => {
+  const orgCtx = await browser.newContext();
+  const org = await orgCtx.newPage();
+  await org.goto("/trips/new");
+  await org.getByLabel("Trip name").fill("Private trip");
+  await org.getByLabel("Your name").fill("Maya");
+  await org.getByRole("button", { name: "Create trip" }).click();
+  await expect(org.getByTestId("trip-name")).toHaveText("Private trip");
+  const tripId = new URL(org.url()).pathname.split("/").pop()!;
+
+  const outsiderCtx = await browser.newContext();
+  const outsider = await outsiderCtx.newPage();
+  const problems: string[] = [];
+  outsider.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+  outsider.on("console", (m) => {
+    if (m.type() === "error") problems.push(`console: ${m.text()}`);
+  });
+  const requests: string[] = [];
+  outsider.on("request", (r) => requests.push(r.url()));
+
+  await outsider.goto(`/trips/${tripId}`);
+  await expect(outsider.getByText("You are not a member of this trip")).toBeVisible();
+  await outsider.waitForTimeout(500);
+  expect(problems).toEqual([]);
+  expect(requests.filter((u) => u.includes("/auth/v1/signup"))).toEqual([]);
+
+  await orgCtx.close();
+  await outsiderCtx.close();
+});
