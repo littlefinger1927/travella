@@ -120,8 +120,37 @@ describe("trips and members row-level security", () => {
     const { data, error } = await visitor().rpc("trip_preview", { p_code: trip.invite_code });
     expect(error).toBeNull();
     expect(data).toEqual([
-      { name: "Preview me", destination: "Lisbon", start_date: "2027-05-01", end_date: "2027-05-04" },
+      {
+        name: "Preview me",
+        destination: "Lisbon",
+        start_date: "2027-05-01",
+        end_date: "2027-05-04",
+        joined_trip_id: null,
+      },
     ]);
+  });
+
+  it("tells a member their own trip id in the preview, and nobody else", async () => {
+    const org = await guest();
+    const trip = await createTrip(org, "Already in");
+    const friend = await guest();
+    await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "Leo" });
+
+    const asOrganizer = await org.rpc("trip_preview", { p_code: trip.invite_code });
+    expect(asOrganizer.error).toBeNull();
+    expect(asOrganizer.data[0].joined_trip_id).toBe(trip.id);
+
+    const asFriend = await friend.rpc("trip_preview", { p_code: trip.invite_code });
+    expect(asFriend.data[0].joined_trip_id).toBe(trip.id);
+
+    const stranger = await guest();
+    const asStranger = await stranger.rpc("trip_preview", { p_code: trip.invite_code });
+    expect(asStranger.error).toBeNull();
+    expect(asStranger.data[0].joined_trip_id).toBeNull();
+
+    const asVisitor = await visitor().rpc("trip_preview", { p_code: trip.invite_code });
+    expect(asVisitor.error).toBeNull();
+    expect(asVisitor.data[0].joined_trip_id).toBeNull();
   });
 
   it("shows nothing to a visitor with no session", async () => {

@@ -1,11 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ensureGuestSession } from "@/lib/session";
 
-type Preview = { name: string; destination: string; start_date: string | null; end_date: string | null };
+type Preview = {
+  name: string;
+  destination: string;
+  start_date: string | null;
+  end_date: string | null;
+  joined_trip_id: string | null;
+};
 
 function JoinPage() {
   const { code } = useParams<{ code: string }>();
@@ -104,6 +111,23 @@ function JoinPage() {
   }
 
   const dates = [preview.start_date, preview.end_date].filter(Boolean).join(" to ");
+
+  if (preview.joined_trip_id) {
+    return (
+      <main className="mx-auto max-w-xl p-6">
+        <h1 className="text-2xl font-semibold">You&apos;re already in this trip</h1>
+        <p className="mb-6 text-neutral-600">
+          {[preview.name, preview.destination, dates].filter(Boolean).join(" · ")}
+        </p>
+        <Link
+          href={`/trips/${preview.joined_trip_id}`}
+          className="inline-flex min-h-11 items-center rounded-md bg-black px-5 text-white"
+        >
+          Open trip
+        </Link>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-xl p-6">

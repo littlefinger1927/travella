@@ -60,4 +60,14 @@ describe("validateTripInput", () => {
     const r = validateTripInput({ ...base, name: "x".repeat(81) });
     expect(r).toEqual({ ok: false, errors: ["Trip name must be 80 characters or fewer."] });
   });
+
+  it("rejects an over-long destination", () => {
+    const r = validateTripInput({ ...base, destination: "x".repeat(121) });
+    expect(r).toEqual({ ok: false, errors: ["Destination must be 120 characters or fewer."] });
+  });
+
+  it("rejects a whitespace-only display name", () => {
+    const r = validateTripInput({ ...base, displayName: "   " });
+    expect(r).toEqual({ ok: false, errors: ["Your name is required."] });
+  });
 });

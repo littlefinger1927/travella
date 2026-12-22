@@ -31,6 +31,13 @@ test("organizer creates a trip and a friend joins with the invite link", async (
   // Friends cannot reset the invite link
   await expect(friend.getByRole("button", { name: "Reset invite link" })).toHaveCount(0);
 
+  // The friend re-opens the invite link: no rename form, original name kept
+  await friend.goto(inviteUrl);
+  await expect(friend.getByText("You're already in this trip")).toBeVisible();
+  await expect(friend.getByLabel("Your name")).toHaveCount(0);
+  await friend.getByRole("link", { name: "Open trip" }).click();
+  await expect(friend.getByTestId("members")).toContainText("Leo");
+
   // Organizer resets the link; the old one stops working
   await org.getByRole("button", { name: "Reset invite link" }).click();
   await expect(org.getByTestId("invite-link")).not.toHaveValue(inviteUrl);
