@@ -1,0 +1,138 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { ensureGuestSession, messageOf } from "@/lib/session";
+
+type Trip = {
+  id: string;
+  name: string;
+  destination: string;
+  start_date: string | null;
+  end_date: string | null;
+  invite_code: string;
+  organizer_id: string;
+};
+type Member = { id: string; display_name: string; role: "organizer" | "member" };
+
+function TripHome() {
+  const { id } = useParams<{ id: string }>();
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "denied">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [reloads, setReloads] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const uid = await ensureGuestSession();
+        const { data: t, error: tripError } = await supabase
+          .from("trips")
+          .select("*")
+          .eq("id", id)
+          .maybeSingle();
+        if (tripError) throw tripError;
+        if (!active) return;
+        setUserId(uid);
+        if (!t) {
+          setState("denied");
+          return;
+        }
+        const { data: m, error: membersError } = await supabase
+          .from("members")
+          .select("id, display_name, role")
+          .eq("trip_id", id)
+          .order("created_at");
+        if (membersError) throw membersError;
+        if (!active) return;
+        setTrip(t as Trip);
+        setMembers((m ?? []) as Member[]);
+        setState("ready");
+      } catch (err) {
+        if (!active) return;
+        setError(messageOf(err, "Could not load the trip."));
+        setState("denied");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id, reloads]);
+
+  async function rotate() {
+    setError(null);
+    try {
+      const { error: rpcError } = await supabase.rpc("rotate_invite_code", { p_trip: id });
+      if (rpcError) throw rpcError;
+      setReloads((n) => n + 1);
+    } catch (err) {
+      setError(messageOf(err, "Could not reset the invite link."));
+    }
+  }
+
+  if (state === "loading") return <main className="p-6">Loading...</main>;
+  if (state === "denied" || !trip) {
+    return (
+      <main className="p-6">
+        <p>You are not a member of this trip. Ask the organizer for an invite link.</p>
+        {error && <p role="alert" className="text-red-700">{error}</p>}
+      </main>
+    );
+  }
+
+  const isOrganizer = trip.organizer_id === userId;
+  const inviteUrl = `${window.location.origin}/join/${trip.invite_code}`;
+  const dates = [trip.start_date, trip.end_date].filter(Boolean).join(" to ");
+
+  return (
+    <main className="mx-auto max-w-xl p-6">
+      <h1 className="text-2xl font-semibold" data-testid="trip-name">{trip.name}</h1>
+      <p className="text-neutral-600">
+        {[trip.destination, dates].filter(Boolean).join(" · ")}
+      </p>
+
+      <section className="mt-6">
+        <h2 className="mb-2 font-medium">Invite friends</h2>
+        <input
+          readOnly
+          aria-label="Invite link"
+          value={inviteUrl}
+          data-testid="invite-link"
+          className="w-full rounded-md border border-neutral-300 px-3 py-2"
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        {isOrganizer && (
+          <button onClick={rotate} className="mt-2 text-sm underline">
+            Reset invite link
+          </button>
+        )}
+      </section>
+
+      <section className="mt-6">
+        <h2 className="mb-2 font-medium">Who is in ({members.length})</h2>
+        <ul data-testid="members">
+          {members.map((m) => (
+            <li key={m.id}>
+              {m.display_name}
+              {m.role === "organizer" && <span className="text-neutral-500"> (organizer)</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
+    </main>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<main className="p-6">Loading...</main>}>
+      <TripHome />
+    </Suspense>
+  );
+}
