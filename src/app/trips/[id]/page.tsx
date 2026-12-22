@@ -3,7 +3,9 @@
 import { useParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { Avatar } from "@/components/Avatar";
 import { DecideSection } from "@/components/DecideSection";
+import { formatFullDay, formatRange } from "@/lib/dateOverlap";
 
 type Trip = {
   id: string;
@@ -130,22 +132,22 @@ function TripHome() {
 
   if (state === "loading") {
     return (
-      <main className="p-6" role="status">
-        Loading...
+      <main className="page flex-1 py-10 text-ink-soft" role="status">
+        Loading your trip...
       </main>
     );
   }
   if (state === "error") {
     return (
-      <main className="p-6">
-        <p role="alert">We couldn&apos;t load this trip. Check your connection and try again.</p>
+      <main className="page flex-1 py-10">
+        <p role="alert" className="alert max-w-xl">We couldn&apos;t load this trip. Check your connection and try again.</p>
         <button
           type="button"
           onClick={() => {
             setState("loading");
             setReloads((n) => n + 1);
           }}
-          className="mt-3 min-h-11 rounded-md bg-black px-5 text-white"
+          className="btn btn-primary mt-4"
         >
           Retry
         </button>
@@ -154,8 +156,11 @@ function TripHome() {
   }
   if (state === "denied" || !trip) {
     return (
-      <main className="p-6">
-        <p>You are not a member of this trip. Ask the organizer for an invite link.</p>
+      <main className="page flex-1 py-10">
+        <div className="panel max-w-xl">
+          <h1 className="display text-2xl">This trip is private</h1>
+          <p className="mt-2 text-ink-soft">You are not a member of this trip. Ask the organizer for an invite link.</p>
+        </div>
       </main>
     );
   }
@@ -164,100 +169,115 @@ function TripHome() {
   const me = members.find((m) => m.user_id === userId) ?? null;
   const inviteUrl = `${window.location.origin}/join/${trip.invite_code}`;
   const overGroupSize = isOrganizer && trip.group_size !== null && members.length > trip.group_size;
-  const dates = [trip.start_date, trip.end_date].filter(Boolean).join(" to ");
+  const dates =
+    trip.start_date && trip.end_date
+      ? formatRange(trip.start_date, trip.end_date)
+      : trip.start_date
+        ? `From ${formatFullDay(trip.start_date)}`
+        : trip.end_date
+          ? `Until ${formatFullDay(trip.end_date)}`
+          : null;
 
   return (
-    <main className="mx-auto max-w-2xl p-6">
-      <h1 className="text-2xl font-semibold" data-testid="trip-name">{trip.name}</h1>
-      <p className="text-neutral-600">
-        {[trip.destination, dates].filter(Boolean).join(" · ")}
-      </p>
+    <main className="page flex-1 pb-24">
+      <header className="pb-8 pt-3 lg:pb-10">
+        <h1 className="display text-[clamp(2.25rem,5.5vw,4rem)] leading-[1]" data-testid="trip-name">
+          {trip.name}
+        </h1>
+        <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-lg text-ink-soft">
+          {trip.destination && <span>{trip.destination}</span>}
+          <span>{dates ?? "Dates not chosen yet"}</span>
+        </p>
+      </header>
 
       {overGroupSize && (
-        <p role="status" className="mt-4 rounded-md border border-neutral-300 bg-neutral-50 p-3 text-sm">
+        <p role="status" className="note mb-8 max-w-2xl">
           More people have joined than the group size you set ({trip.group_size}). Update it if the plan has changed.
         </p>
       )}
 
-      <section className="mt-6">
-        <h2 className="mb-2 font-medium">Invite friends</h2>
-        <div className="flex gap-2">
-          <input
-            readOnly
-            aria-label="Invite link"
-            value={inviteUrl}
-            data-testid="invite-link"
-            className="min-w-0 flex-1 rounded-md border border-neutral-300 px-3 py-2"
-            onFocus={(e) => e.currentTarget.select()}
-          />
-          <button
-            type="button"
-            onClick={() => shareInvite(inviteUrl, trip.name)}
-            className="min-h-11 shrink-0 rounded-md bg-black px-4 text-white"
-          >
-            Share invite
-          </button>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-14">
+        <div className="min-w-0">
+          {me && (
+            <DecideSection
+              trip={trip}
+              members={members}
+              me={me}
+              isOrganizer={isOrganizer}
+              onTripChanged={refreshTrip}
+            />
+          )}
         </div>
-        <p role="status" className="mt-2 min-h-5 text-sm text-neutral-700">
-          {shareNote}
+
+        <aside className="order-first flex flex-col gap-5 lg:sticky lg:top-6 lg:order-last">
+          <section className="panel">
+            <h2 className="display flex items-baseline gap-2 text-xl">
+              Who&apos;s in <span className="tnum text-base text-ink-soft">{members.length}</span>
+            </h2>
+            <ul data-testid="members" className="mt-3 flex flex-col gap-2.5">
+              {members.map((m, i) => (
+                <li key={m.id} className="flex items-center gap-3">
+                  <Avatar name={m.display_name} index={i} size={32} decorative />
+                  <span className="font-semibold">{m.display_name}</span>
+                  {m.role === "organizer" && <span className="chip">organizer</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="panel">
+            <h2 className="display text-xl">Invite friends</h2>
+            <p className="mt-1 text-sm text-ink-soft">Anyone with this link can join with just a name.</p>
+            <input
+              readOnly
+              aria-label="Invite link"
+              value={inviteUrl}
+              data-testid="invite-link"
+              className="field mt-3 text-sm"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <button type="button" onClick={() => shareInvite(inviteUrl, trip.name)} className="btn btn-primary mt-3 w-full">
+              Share invite
+            </button>
+            <p role="status" className="mt-2 min-h-5 text-sm font-semibold text-ink-soft">
+              {shareNote}
+            </p>
+            {isOrganizer && !confirmingReset && (
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(true)}
+                className="mt-1 min-h-11 text-sm font-semibold text-ink-soft underline underline-offset-2 hover:text-ink"
+              >
+                Reset invite link
+              </button>
+            )}
+            {isOrganizer && confirmingReset && (
+              <div className="note mt-2">
+                <p className="font-semibold">Reset link? Everyone with the old link will be locked out.</p>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={rotate} disabled={resetting} className="btn btn-danger btn-small">
+                    {resetting ? "Resetting..." : "Confirm"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingReset(false)}
+                    disabled={resetting}
+                    className="btn btn-quiet btn-small"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
+
+      {error && (
+        <p role="alert" className="alert mt-6 max-w-xl">
+          {error}
         </p>
-        {isOrganizer && !confirmingReset && (
-          <button
-            type="button"
-            onClick={() => setConfirmingReset(true)}
-            className="mt-2 min-h-11 text-sm underline"
-          >
-            Reset invite link
-          </button>
-        )}
-        {isOrganizer && confirmingReset && (
-          <div className="mt-2 rounded-md border border-neutral-300 p-3">
-            <p>Reset link? Everyone with the old link will be locked out.</p>
-            <div className="mt-2 flex gap-2">
-              <button
-                type="button"
-                onClick={rotate}
-                disabled={resetting}
-                className="min-h-11 rounded-md bg-black px-4 text-white disabled:opacity-50"
-              >
-                {resetting ? "Resetting..." : "Confirm"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmingReset(false)}
-                disabled={resetting}
-                className="min-h-11 rounded-md border border-neutral-300 px-4 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="mt-6">
-        <h2 className="mb-2 font-medium">Who is in ({members.length})</h2>
-        <ul data-testid="members">
-          {members.map((m) => (
-            <li key={m.id}>
-              {m.display_name}
-              {m.role === "organizer" && <span className="text-neutral-500"> (organizer)</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {me && (
-        <DecideSection
-          trip={trip}
-          members={members}
-          me={me}
-          isOrganizer={isOrganizer}
-          onTripChanged={refreshTrip}
-        />
       )}
-
-      {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
     </main>
   );
 }
@@ -266,8 +286,8 @@ export default function Page() {
   return (
     <Suspense
       fallback={
-        <main className="p-6" role="status">
-          Loading...
+        <main className="page flex-1 py-10 text-ink-soft" role="status">
+          Loading your trip...
         </main>
       }
     >

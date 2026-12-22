@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
+import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const display = Bricolage_Grotesque({
+  variable: "--font-display",
   subsets: ["latin"],
+  axes: ["opsz", "wdth"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const body = Public_Sans({
+  variable: "--font-body",
   subsets: ["latin"],
 });
 
@@ -17,13 +19,28 @@ export const metadata: Metadata = {
   description: "Plan group trips together",
 };
 
+function Wordmark() {
+  return (
+    <Link href="/" aria-label="Travella home" className="inline-flex items-center gap-2.5 no-underline">
+      <svg width="34" height="20" viewBox="0 0 34 20" aria-hidden>
+        <circle cx="10" cy="10" r="9" fill="#F08A24" />
+        <circle cx="17" cy="10" r="9" fill="#12A39A" />
+        <circle cx="24" cy="10" r="9" fill="#8B4FB8" />
+      </svg>
+      <span className="display text-xl text-ink">Travella</span>
+    </Link>
+  );
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <header className="page flex h-16 shrink-0 items-center">
+          <Wordmark />
+        </header>
+        {children}
+      </body>
     </html>
   );
 }

@@ -66,9 +66,7 @@ function JoinPage() {
     } catch (err) {
       console.error("Could not join the trip", err);
       const message =
-        err && typeof err === "object" && "message" in err && typeof err.message === "string"
-          ? err.message
-          : "";
+        err && typeof err === "object" && "message" in err && typeof err.message === "string" ? err.message : "";
       setError(
         message.includes("invalid invite code")
           ? "This invite link is not valid any more. Ask the organizer for a new one."
@@ -80,22 +78,24 @@ function JoinPage() {
 
   if (state === "loading") {
     return (
-      <main className="p-6" role="status">
-        Loading...
+      <main className="page flex-1 py-10 text-ink-soft" role="status">
+        Loading your invite...
       </main>
     );
   }
   if (state === "error") {
     return (
-      <main className="p-6">
-        <p role="alert">We couldn&apos;t load this invite. Check your connection and try again.</p>
+      <main className="page flex-1 py-10">
+        <p role="alert" className="alert max-w-xl">
+          We couldn&apos;t load this invite. Check your connection and try again.
+        </p>
         <button
           type="button"
           onClick={() => {
             setState("loading");
             setReloads((n) => n + 1);
           }}
-          className="mt-3 min-h-11 rounded-md bg-black px-5 text-white"
+          className="btn btn-primary mt-4"
         >
           Retry
         </button>
@@ -104,8 +104,11 @@ function JoinPage() {
   }
   if (state === "invalid" || !preview) {
     return (
-      <main className="p-6">
-        <p>This invite link is not valid any more. Ask the organizer for a new one.</p>
+      <main className="page flex-1 py-10">
+        <div className="panel max-w-xl">
+          <h1 className="display text-2xl">This invite has expired</h1>
+          <p className="mt-2 text-ink-soft">This invite link is not valid any more. Ask the organizer for a new one.</p>
+        </div>
       </main>
     );
   }
@@ -114,50 +117,49 @@ function JoinPage() {
 
   if (preview.joined_trip_id) {
     return (
-      <main className="mx-auto max-w-xl p-6">
-        <h1 className="text-2xl font-semibold">You&apos;re already in this trip</h1>
-        <p className="mb-6 text-neutral-600">
-          {[preview.name, preview.destination, dates].filter(Boolean).join(" · ")}
-        </p>
-        <Link
-          href={`/trips/${preview.joined_trip_id}`}
-          className="inline-flex min-h-11 items-center rounded-md bg-black px-5 text-white"
-        >
-          Open trip
-        </Link>
+      <main className="page flex-1 pb-20">
+        <div className="panel mx-auto mt-6 max-w-xl">
+          <h1 className="display text-3xl">You&apos;re already in this trip</h1>
+          <p className="mb-6 mt-2 text-ink-soft">
+            {[preview.name, preview.destination, dates].filter(Boolean).join(" · ")}
+          </p>
+          <Link href={`/trips/${preview.joined_trip_id}`} className="btn btn-primary">
+            Open trip
+          </Link>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-xl p-6">
-      <p className="text-neutral-600">You are invited to</p>
-      <h1 className="text-2xl font-semibold">{preview.name}</h1>
-      <p className="mb-6 text-neutral-600">
-        {[preview.destination, dates].filter(Boolean).join(" · ")}
-      </p>
-      <form onSubmit={join} noValidate className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          Your name
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-md border border-neutral-300 px-3 py-2"
-            placeholder="Leo"
-            required
-            maxLength={40}
-            autoComplete="nickname"
-          />
-        </label>
-        {error && <p role="alert" className="text-red-700">{error}</p>}
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-md bg-black px-5 py-3 text-white disabled:opacity-50"
-        >
-          {busy ? "Joining..." : "Join trip"}
-        </button>
-      </form>
+    <main className="page flex-1 pb-20">
+      <div className="mx-auto mt-4 max-w-xl">
+        <p className="text-lg text-ink-soft">You are invited to</p>
+        <h1 className="display mt-1 text-[clamp(2.25rem,6vw,3.75rem)] leading-[1]">{preview.name}</h1>
+        <p className="mb-8 mt-3 text-lg text-ink-soft">{[preview.destination, dates].filter(Boolean).join(" · ")}</p>
+        <form onSubmit={join} noValidate className="panel flex flex-col gap-5">
+          <label className="lbl">
+            Your name
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="field"
+              placeholder="Leo"
+              required
+              maxLength={40}
+              autoComplete="nickname"
+            />
+          </label>
+          {error && (
+            <p role="alert" className="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={busy} className="btn btn-primary" style={{ minHeight: "3.25rem" }}>
+            {busy ? "Joining..." : "Join trip"}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }
@@ -166,8 +168,8 @@ export default function Page() {
   return (
     <Suspense
       fallback={
-        <main className="p-6" role="status">
-          Loading...
+        <main className="page flex-1 py-10 text-ink-soft" role="status">
+          Loading your invite...
         </main>
       }
     >

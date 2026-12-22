@@ -67,13 +67,9 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
 
   if (failed && !data) {
     return (
-      <section className="mt-6">
-        <p role="alert">We couldn&apos;t load the polls. Check your connection and try again.</p>
-        <button
-          type="button"
-          onClick={() => void reload()}
-          className="mt-2 min-h-11 rounded-md bg-black px-5 text-white"
-        >
+      <section>
+        <p role="alert" className="alert">We couldn&apos;t load the polls. Check your connection and try again.</p>
+        <button type="button" onClick={() => void reload()} className="btn btn-primary mt-3">
           Retry
         </button>
       </section>
@@ -81,19 +77,19 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
   }
   if (!data) {
     return (
-      <p className="mt-6" role="status">
-        Loading polls...
+      <p className="text-ink-soft" role="status">
+        Loading dates and places...
       </p>
     );
   }
 
   return (
-    <div className="mt-6 flex flex-col gap-4">
+    <div className="flex flex-col gap-14">
       <h2 className="sr-only">Decide together</h2>
       {failed && (
-        <p role="alert" className="rounded-md border border-neutral-300 bg-neutral-50 p-3 text-sm">
+        <p role="alert" className="note">
           Could not refresh the latest changes. What you see may be out of date.{" "}
-          <button type="button" onClick={() => void reload()} className="underline">
+          <button type="button" onClick={() => void reload()} className="font-semibold underline underline-offset-2">
             Try again
           </button>
         </p>
