@@ -136,7 +136,7 @@ function JoinPage() {
       <p className="mb-6 text-neutral-600">
         {[preview.destination, dates].filter(Boolean).join(" · ")}
       </p>
-      <form onSubmit={join} className="flex flex-col gap-4">
+      <form onSubmit={join} noValidate className="flex flex-col gap-4">
         <label className="flex flex-col gap-1">
           Your name
           <input
@@ -144,6 +144,9 @@ function JoinPage() {
             onChange={(e) => setName(e.target.value)}
             className="w-full rounded-md border border-neutral-300 px-3 py-2"
             placeholder="Leo"
+            required
+            maxLength={40}
+            autoComplete="nickname"
           />
         </label>
         {error && <p role="alert" className="text-red-700">{error}</p>}
