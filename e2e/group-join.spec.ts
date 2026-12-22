@@ -85,3 +85,32 @@ test("someone with no session cannot open a trip page and is not given an accoun
   await orgCtx.close();
   await outsiderCtx.close();
 });
+
+test("only the organizer is told when more people joined than the group size", async ({ browser }) => {
+  const orgCtx = await browser.newContext();
+  const org = await orgCtx.newPage();
+  await org.goto("/trips/new");
+  await org.getByLabel("Trip name").fill("Tiny trip");
+  await org.getByLabel("How many people?").fill("1");
+  await org.getByLabel("Your name").fill("Maya");
+  await org.getByRole("button", { name: "Create trip" }).click();
+  await expect(org.getByTestId("trip-name")).toHaveText("Tiny trip");
+  const notice = "More people have joined than the group size you set (1).";
+  await expect(org.getByText(notice)).toHaveCount(0);
+  const inviteUrl = await org.getByTestId("invite-link").inputValue();
+
+  const friendCtx = await browser.newContext();
+  const friend = await friendCtx.newPage();
+  await friend.goto(inviteUrl);
+  await friend.getByLabel("Your name").fill("Leo");
+  await friend.getByRole("button", { name: "Join trip" }).click();
+  await expect(friend.getByTestId("members")).toContainText("Leo");
+  await expect(friend.getByText(notice)).toHaveCount(0);
+
+  await org.reload();
+  await expect(org.getByRole("status").filter({ hasText: notice })).toBeVisible();
+  await expect(org.getByRole("status").filter({ hasText: "Update it if the plan has changed." })).toBeVisible();
+
+  await orgCtx.close();
+  await friendCtx.close();
+});

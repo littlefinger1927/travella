@@ -12,6 +12,7 @@ type Trip = {
   end_date: string | null;
   invite_code: string;
   organizer_id: string;
+  group_size: number | null;
 };
 type Member = { id: string; display_name: string; role: "organizer" | "member" };
 
@@ -154,6 +155,7 @@ function TripHome() {
 
   const isOrganizer = trip.organizer_id === userId;
   const inviteUrl = `${window.location.origin}/join/${trip.invite_code}`;
+  const overGroupSize = isOrganizer && trip.group_size !== null && members.length > trip.group_size;
   const dates = [trip.start_date, trip.end_date].filter(Boolean).join(" to ");
 
   return (
@@ -162,6 +164,12 @@ function TripHome() {
       <p className="text-neutral-600">
         {[trip.destination, dates].filter(Boolean).join(" · ")}
       </p>
+
+      {overGroupSize && (
+        <p role="status" className="mt-4 rounded-md border border-neutral-300 bg-neutral-50 p-3 text-sm">
+          More people have joined than the group size you set ({trip.group_size}). Update it if the plan has changed.
+        </p>
+      )}
 
       <section className="mt-6">
         <h2 className="mb-2 font-medium">Invite friends</h2>

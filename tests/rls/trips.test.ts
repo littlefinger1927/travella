@@ -227,6 +227,45 @@ describe("trips and members row-level security", () => {
     expect(p.data).toEqual([]);
   });
 
+  it("rejects the code of a completed trip in join_trip and trip_preview", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    const upd = await org.from("trips").update({ status: "completed" }).eq("id", trip.id).select();
+    expect(upd.data?.[0]?.status).toBe("completed");
+    const friend = await guest();
+    const j = await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "Leo" });
+    expect(j.error?.message).toContain("invalid invite code");
+    const p = await visitor().rpc("trip_preview", { p_code: trip.invite_code });
+    expect(p.error).toBeNull();
+    expect(p.data).toEqual([]);
+  });
+
+  it("still accepts joins and previews once a trip is locked", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    const upd = await org.from("trips").update({ status: "locked" }).eq("id", trip.id).select();
+    expect(upd.data?.[0]?.status).toBe("locked");
+    const friend = await guest();
+    const j = await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "Leo" });
+    expect(j.error).toBeNull();
+    expect(j.data).toBe(trip.id);
+    const p = await visitor().rpc("trip_preview", { p_code: trip.invite_code });
+    expect(p.error).toBeNull();
+    expect(p.data).toHaveLength(1);
+  });
+
+  it("treats group_size as an estimate, not a cap", async () => {
+    const org = await guest();
+    const trip = await createTrip(org, "Tiny", "Organizer", 2);
+    for (const name of ["Leo", "Ana", "Bo"]) {
+      const c = await guest();
+      const j = await c.rpc("join_trip", { p_code: trip.invite_code, p_display_name: name });
+      expect(j.error).toBeNull();
+    }
+    const { data } = await org.from("members").select("id").eq("trip_id", trip.id);
+    expect(data).toHaveLength(4);
+  });
+
   it("returns an empty preview for an unknown code", async () => {
     const { data, error } = await visitor().rpc("trip_preview", { p_code: "does-not-exist" });
     expect(error).toBeNull();
