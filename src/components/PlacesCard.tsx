@@ -11,8 +11,9 @@ import {
   type Proposal,
   type Vote,
 } from "@/lib/decide";
-import { tally, votersOf } from "@/lib/tally";
+import { Avatar } from "./Avatar";
 import { VoteButtons } from "./VoteButtons";
+import { VoteSummary } from "./VoteSummary";
 import type { TripMember, TripSummary } from "./types";
 
 type Props = {
@@ -24,9 +25,11 @@ type Props = {
   onChanged: () => Promise<void>;
 };
 
-const field = "w-full rounded-md border border-neutral-300 px-3 py-2";
-const primary = "min-h-11 rounded-md bg-black px-4 text-white disabled:opacity-50";
-const secondary = "min-h-11 rounded-md border border-neutral-300 px-3 text-sm disabled:opacity-50";
+const RAIL: Record<Proposal["status"], string> = {
+  proposed: "var(--line-strong)",
+  confirmed: "var(--lemon)",
+  rejected: "var(--chili)",
+};
 
 const KIND_LABEL: Record<Proposal["kind"], string> = { place: "Place", activity: "Activity", stay: "Stay" };
 const STATUS_LABEL: Record<Proposal["status"], string> = {
@@ -47,6 +50,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
   const [removing, setRemoving] = useState<string | null>(null);
   const open = trip.status === "planning" || trip.status === "locked";
   const names = useMemo(() => new Map(members.map((m) => [m.id, m.display_name])), [members]);
+  const indexOf = useMemo(() => new Map(members.map((m, i) => [m.id, i])), [members]);
 
   async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
     setError(null);
@@ -83,85 +87,116 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
   }
 
   return (
-    <section aria-labelledby="places-heading" className="rounded-md border border-neutral-300 p-4">
-      <h2 id="places-heading" className="font-medium">
-        Places and activities
-      </h2>
+    <section aria-labelledby="places-heading">
+      <div className="flex items-end justify-between gap-4 border-b-2 border-ink pb-2">
+        <h2 id="places-heading" className="display text-3xl">
+          Places and activities
+        </h2>
+      </div>
 
       {open && (
-        <form onSubmit={onPropose} noValidate className="mt-3 flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
-            Type
-            <select name="kind" defaultValue="place" className={field}>
-              <option value="place">Place</option>
-              <option value="activity">Activity</option>
-              <option value="stay">Stay</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            What is it?
-            <input name="title" maxLength={120} autoComplete="off" className={field} />
-          </label>
-          <label className="flex flex-col gap-1">
-            Link (optional)
-            <input name="url" type="url" inputMode="url" maxLength={500} autoComplete="off" className={field} />
-          </label>
-          <label className="flex flex-col gap-1">
-            Note (optional)
-            <input name="note" maxLength={500} autoComplete="off" className={field} />
-          </label>
-          <button type="submit" disabled={busy} className={primary}>
-            Propose
-          </button>
+        <form onSubmit={onPropose} noValidate className="panel mt-4 flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-[9rem_1fr]">
+            <label className="lbl">
+              Type
+              <select name="kind" defaultValue="place" className="field">
+                <option value="place">Place</option>
+                <option value="activity">Activity</option>
+                <option value="stay">Stay</option>
+              </select>
+            </label>
+            <label className="lbl">
+              What is it?
+              <input name="title" maxLength={120} autoComplete="off" className="field" placeholder="Alfama walking tour" />
+            </label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="lbl">
+              Link (optional)
+              <input name="url" type="url" inputMode="url" maxLength={500} autoComplete="off" className="field" placeholder="https://" />
+            </label>
+            <label className="lbl">
+              Note (optional)
+              <input name="note" maxLength={500} autoComplete="off" className="field" placeholder="Why it's worth the group's time" />
+            </label>
+          </div>
+          <div>
+            <button type="submit" disabled={busy} className="btn btn-primary">
+              Propose
+            </button>
+          </div>
         </form>
       )}
 
       {proposals.length === 0 ? (
-        <p className="mt-3 text-neutral-600">Nothing proposed yet.</p>
+        <p className="mt-4 text-ink-soft">Nothing proposed yet. Add the first idea above.</p>
       ) : (
-        <ul className="mt-4 flex flex-col gap-3">
+        <ul className="mt-5 flex flex-col gap-4">
           {proposals.map((p) => {
             const votes = proposalVotes.filter((v) => v.proposal_id === p.id);
-            const t = tally(votes);
             const mineVote = votes.find((v) => v.member_id === me.id);
             // What the member has typed, else the reason they already saved.
             const reason = reasons[p.id] ?? mineVote?.note ?? "";
+            const proposer = names.get(p.proposed_by) ?? "Someone";
             return (
-              <li key={p.id} className="rounded-md border border-neutral-300 p-3" data-testid="proposal">
-                <p className="font-medium">
-                  {p.title} <span className="text-sm font-normal text-neutral-600">({KIND_LABEL[p.kind]})</span>
+              <li
+                key={p.id}
+                data-testid="proposal"
+                className="relative overflow-hidden rounded-2xl border-[1.5px] border-line bg-paper p-5 pl-7"
+                style={p.status === "rejected" ? { opacity: 0.75 } : undefined}
+              >
+                <span aria-hidden className="absolute inset-y-0 left-0 w-2" style={{ background: RAIL[p.status] }} />
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <p className="display text-2xl">{p.title}</p>
+                  <span className="flex items-center gap-1.5">
+                    <span className="chip">{KIND_LABEL[p.kind]}</span>
+                    <span className={`chip ${p.status === "confirmed" ? "chip-confirmed" : p.status === "rejected" ? "chip-rejected" : ""}`}>
+                      {p.status === "confirmed" && (
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="m2.5 6.5 2.5 2.5 4.5-5.5" />
+                        </svg>
+                      )}
+                      {STATUS_LABEL[p.status]}
+                    </span>
+                  </span>
+                </div>
+                <p className="mt-1.5 flex items-center gap-2 text-sm text-ink-soft">
+                  <Avatar name={proposer} index={indexOf.get(p.proposed_by) ?? 0} size={22} decorative />
+                  {proposer} proposed this
                 </p>
-                <p className="text-sm">
-                  <span className="rounded bg-neutral-100 px-2 py-0.5">{STATUS_LABEL[p.status]}</span>
-                  <span className="text-neutral-600"> · proposed by {names.get(p.proposed_by) ?? "Someone"}</span>
-                </p>
+                {p.note && <p className="mt-3 max-w-[40rem]">{p.note}</p>}
                 {isWebLink(p.url) && (
-                  <p className="text-sm">
-                    <a href={p.url} target="_blank" rel="noopener noreferrer" className="underline">
+                  <p className="mt-2 text-sm">
+                    <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-cobalt underline underline-offset-2">
                       Open link
                     </a>
                   </p>
                 )}
-                {p.note && <p className="text-sm text-neutral-700">{p.note}</p>}
-                <p className="mt-1 text-sm text-neutral-700">
-                  Up {t.up} · Maybe {t.maybe} · Down {t.down}
-                </p>
-                {(["up", "maybe", "down"] as const).map((k) =>
-                  t[k] > 0 ? (
-                    <p key={k} className="text-sm text-neutral-600">
-                      {k === "up" ? "Up" : k === "maybe" ? "Maybe" : "Down"}: {votersOf(votes, k, names).join(", ")}
-                    </p>
-                  ) : null,
+
+                <VoteSummary votes={votes} members={members} />
+                {votes.some((v) => v.note) && (
+                  <div className="mt-3 flex flex-col gap-2">
+                    {votes
+                      .filter((v) => v.note)
+                      .map((v) => (
+                        <p key={v.member_id} className="flex items-start gap-2 text-sm">
+                          <Avatar
+                            name={names.get(v.member_id) ?? "Someone"}
+                            index={indexOf.get(v.member_id) ?? 0}
+                            size={22}
+                            decorative
+                          />
+                          <span>
+                            <span className="font-semibold">{names.get(v.member_id) ?? "Someone"}:</span> {v.note}
+                          </span>
+                        </p>
+                      ))}
+                  </div>
                 )}
-                {votes.filter((v) => v.note).map((v) => (
-                  <p key={v.member_id} className="text-sm text-neutral-600">
-                    {names.get(v.member_id) ?? "Someone"}: {v.note}
-                  </p>
-                ))}
 
                 {open && (
-                  <div className="mt-2 flex flex-col gap-2">
-                    <label className="flex flex-col gap-1 text-sm">
+                  <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
+                    <label className="lbl">
                       <span className="sr-only">Reason for {p.title}</span>
                       <input
                         aria-label={`Reason for ${p.title}`}
@@ -170,96 +205,92 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
                         autoComplete="off"
                         value={reason}
                         onChange={(e) => setReasons((r) => ({ ...r, [p.id]: e.target.value }))}
-                        className={field}
+                        className="field"
                       />
                     </label>
-                    <VoteButtons
-                      subject={p.title}
-                      current={mineVote?.vote}
-                      disabled={busy}
-                      onVote={(v: Vote) =>
-                        void run(
-                          () => voteProposal(p.id, v, reason.trim() || null),
-                          "Could not save your vote. Please try again.",
-                        )
-                      }
-                    />
-                    {isOrganizer && (
-                      <div className="flex flex-wrap gap-2">
-                        {p.status !== "confirmed" && (
-                          <button
-                            type="button"
-                            aria-label={`Confirm ${p.title}`}
-                            disabled={busy}
-                            onClick={() => void run(() => decideProposal(p.id, "confirmed"), "Could not confirm it.")}
-                            className={secondary}
-                          >
-                            Confirm
-                          </button>
-                        )}
-                        {p.status !== "rejected" && (
-                          <button
-                            type="button"
-                            aria-label={`Reject ${p.title}`}
-                            disabled={busy}
-                            onClick={() => void run(() => decideProposal(p.id, "rejected"), "Could not reject it.")}
-                            className={secondary}
-                          >
-                            Reject
-                          </button>
-                        )}
-                        {p.status !== "proposed" && (
-                          <button
-                            type="button"
-                            aria-label={`Reopen ${p.title}`}
-                            disabled={busy}
-                            onClick={() => void run(() => decideProposal(p.id, "proposed"), "Could not reopen it.")}
-                            className={secondary}
-                          >
-                            Reopen
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    {(isOrganizer || p.proposed_by === me.id) &&
-                      (removing === p.id ? (
-                        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Remove ${p.title}?`}>
-                          <span className="text-sm">Remove this?</span>
-                          <button
-                            type="button"
-                            aria-label={`Confirm removing ${p.title}`}
-                            disabled={busy}
-                            onClick={async () => {
-                              await run(() => deleteProposal(p.id), "Could not remove it.");
-                              setRemoving(null);
-                            }}
-                            className={secondary}
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Cancel removing ${p.title}`}
-                            disabled={busy}
-                            onClick={() => setRemoving(null)}
-                            className={secondary}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <VoteButtons
+                        subject={p.title}
+                        current={mineVote?.vote}
+                        disabled={busy}
+                        onVote={(v: Vote) =>
+                          void run(
+                            () => voteProposal(p.id, v, reason.trim() || null),
+                            "Could not save your vote. Please try again.",
+                          )
+                        }
+                      />
+                      {isOrganizer && p.status !== "confirmed" && (
+                        <button
+                          type="button"
+                          aria-label={`Confirm ${p.title}`}
+                          disabled={busy}
+                          onClick={() => void run(() => decideProposal(p.id, "confirmed"), "Could not confirm it.")}
+                          className="btn btn-primary btn-small"
+                        >
+                          Confirm
+                        </button>
+                      )}
+                      {isOrganizer && p.status !== "rejected" && (
+                        <button
+                          type="button"
+                          aria-label={`Reject ${p.title}`}
+                          disabled={busy}
+                          onClick={() => void run(() => decideProposal(p.id, "rejected"), "Could not reject it.")}
+                          className="btn btn-quiet btn-small"
+                        >
+                          Reject
+                        </button>
+                      )}
+                      {isOrganizer && p.status !== "proposed" && (
+                        <button
+                          type="button"
+                          aria-label={`Reopen ${p.title}`}
+                          disabled={busy}
+                          onClick={() => void run(() => decideProposal(p.id, "proposed"), "Could not reopen it.")}
+                          className="btn btn-quiet btn-small"
+                        >
+                          Reopen
+                        </button>
+                      )}
+                      {(isOrganizer || p.proposed_by === me.id) &&
+                        (removing === p.id ? (
+                          <span className="ml-auto flex flex-wrap items-center gap-2" role="group" aria-label={`Remove ${p.title}?`}>
+                            <span className="text-sm font-semibold">Remove this?</span>
+                            <button
+                              type="button"
+                              aria-label={`Confirm removing ${p.title}`}
+                              disabled={busy}
+                              onClick={async () => {
+                                await run(() => deleteProposal(p.id), "Could not remove it.");
+                                setRemoving(null);
+                              }}
+                              className="btn btn-danger btn-small"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Cancel removing ${p.title}`}
+                              disabled={busy}
+                              onClick={() => setRemoving(null)}
+                              className="btn btn-quiet btn-small"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
                           <button
                             type="button"
                             aria-label={`Remove ${p.title}`}
                             disabled={busy}
                             onClick={() => setRemoving(p.id)}
-                            className={secondary}
+                            className="btn btn-ghost btn-small ml-auto"
                           >
                             Remove
                           </button>
-                        </div>
-                      ))}
+                        ))}
+                    </div>
                   </div>
                 )}
               </li>
@@ -269,7 +300,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
       )}
 
       {error && (
-        <p role="alert" className="mt-3 text-red-700">
+        <p role="alert" className="alert mt-4">
           {error}
         </p>
       )}

@@ -1,20 +1,305 @@
 @import "tailwindcss";
 
+/*
+  TRAVELLA design tokens.
+  Idea: every traveler is a color. People, calendar pips and votes share the same colors,
+  so "who" reads at a glance. Lemon is reserved for meaning: everyone is free, it is confirmed.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --mist: #f2f5f8; /* page */
+  --paper: #ffffff; /* surfaces */
+  --ink: #0e1a33; /* text */
+  --ink-soft: #46506a; /* secondary text */
+  --line: rgb(14 26 51 / 0.14);
+  --line-strong: rgb(14 26 51 / 0.5);
+  --cobalt: #2147c8; /* actions */
+  --cobalt-deep: #1a39a3;
+  --cobalt-soft: #e3eafb;
+  --lemon: #f7d84a; /* everyone free, confirmed */
+  --lemon-soft: #fdf3c4;
+  --chili: #b83a27; /* down votes, errors */
+  --chili-soft: #fbe4df;
   color-scheme: light;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-mist: var(--mist);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-cobalt: var(--cobalt);
+  --color-cobalt-deep: var(--cobalt-deep);
+  --color-cobalt-soft: var(--cobalt-soft);
+  --color-lemon: var(--lemon);
+  --color-lemon-soft: var(--lemon-soft);
+  --color-chili: var(--chili);
+  --color-chili-soft: var(--chili-soft);
+  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--mist);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: var(--mist);
+  color: var(--ink);
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+::selection {
+  background: var(--lemon);
+  color: var(--ink);
+}
+
+@layer components {
+  .page {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 72rem;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .page {
+      padding-inline: 2rem;
+    }
+  }
+
+  .display {
+    font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1.15rem;
+    border: 1.5px solid transparent;
+    border-radius: 0.8rem;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    text-decoration: none;
+    transition:
+      background-color 0.12s,
+      border-color 0.12s,
+      transform 0.12s;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--cobalt);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--cobalt-deep);
+  }
+  .btn-quiet {
+    background: var(--paper);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    border-color: var(--line-strong);
+  }
+  .btn-danger {
+    background: var(--paper);
+    border-color: var(--line);
+    color: var(--chili);
+  }
+  .btn-danger:hover:not(:disabled) {
+    border-color: var(--chili);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-soft);
+    padding: 0 0.6rem;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--chili);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .btn-small {
+    min-height: 2.5rem;
+    padding: 0 0.9rem;
+    font-size: 0.9rem;
+  }
+
+  /* Form fields */
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    border: 1.5px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+  }
+  .field::placeholder {
+    color: rgb(14 26 51 / 0.4);
+  }
+  .field:hover {
+    border-color: var(--line-strong);
+  }
+  .field:focus-visible {
+    border-color: var(--cobalt);
+    outline-offset: 1px;
+  }
+  .lbl {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-weight: 600;
+    font-size: 0.925rem;
+  }
+
+  /* Surfaces */
+  .panel {
+    background: var(--paper);
+    border: 1.5px solid var(--line);
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+  }
+  .note {
+    border-radius: 0.9rem;
+    background: var(--lemon-soft);
+    padding: 0.8rem 1rem;
+    font-size: 0.925rem;
+  }
+  .alert {
+    border-radius: 0.9rem;
+    background: var(--chili-soft);
+    color: var(--chili);
+    padding: 0.7rem 1rem;
+    font-size: 0.925rem;
+    font-weight: 600;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    padding: 0.15rem 0.65rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: var(--mist);
+    color: var(--ink-soft);
+  }
+  .chip-confirmed {
+    background: var(--lemon);
+    color: var(--ink);
+  }
+  .chip-rejected {
+    background: var(--chili-soft);
+    color: var(--chili);
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Calendar day */
+  .day {
+    position: relative;
+    display: flex;
+    min-height: 3.5rem;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 0.35rem 0.4rem 0.4rem;
+    border: 1.5px solid var(--line);
+    border-radius: 0.8rem;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 0.12s,
+      border-color 0.12s,
+      transform 0.12s;
+  }
+  .day:hover:not(:disabled) {
+    border-color: var(--line-strong);
+  }
+  .day:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+  .day:disabled {
+    cursor: default;
+  }
+  .day[aria-pressed="true"] {
+    border-color: var(--cobalt);
+    background: var(--cobalt-soft);
+    box-shadow: inset 0 0 0 1px var(--cobalt);
+    color: var(--cobalt-deep);
+  }
+  .day[data-everyone="true"] {
+    background: var(--lemon);
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+  .day[data-everyone="true"][aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1.5px var(--cobalt);
+    border-color: var(--cobalt);
+  }
+
+  /* Hero calendar: the one orchestrated moment. */
+  .hero-cell {
+    animation: cell-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i) * 28ms + 150ms);
+  }
+}
+
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
