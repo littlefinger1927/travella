@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { ensureGuestSession, messageOf } from "@/lib/session";
+import { ensureGuestSession } from "@/lib/session";
 
 type Preview = { name: string; destination: string; start_date: string | null; end_date: string | null };
 
@@ -11,10 +11,11 @@ function JoinPage() {
   const { code } = useParams<{ code: string }>();
   const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "invalid">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "invalid" | "error">("loading");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -30,14 +31,15 @@ function JoinPage() {
         } else {
           setState("invalid");
         }
-      } catch {
-        if (active) setState("invalid");
+      } catch (err) {
+        console.error("Could not load the invite", err);
+        if (active) setState("error");
       }
     })();
     return () => {
       active = false;
     };
-  }, [code]);
+  }, [code, reloads]);
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
@@ -55,12 +57,44 @@ function JoinPage() {
       if (rpcError) throw rpcError;
       router.push(`/trips/${data}`);
     } catch (err) {
-      setError(messageOf(err, "Could not join the trip."));
+      console.error("Could not join the trip", err);
+      const message =
+        err && typeof err === "object" && "message" in err && typeof err.message === "string"
+          ? err.message
+          : "";
+      setError(
+        message.includes("invalid invite code")
+          ? "This invite link is not valid any more. Ask the organizer for a new one."
+          : "We couldn't add you to the trip. Check your connection and try again.",
+      );
       setBusy(false);
     }
   }
 
-  if (state === "loading") return <main className="p-6">Loading...</main>;
+  if (state === "loading") {
+    return (
+      <main className="p-6" role="status">
+        Loading...
+      </main>
+    );
+  }
+  if (state === "error") {
+    return (
+      <main className="p-6">
+        <p role="alert">We couldn&apos;t load this invite. Check your connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setState("loading");
+            setReloads((n) => n + 1);
+          }}
+          className="mt-3 min-h-11 rounded-md bg-black px-5 text-white"
+        >
+          Retry
+        </button>
+      </main>
+    );
+  }
   if (state === "invalid" || !preview) {
     return (
       <main className="p-6">
@@ -103,7 +137,13 @@ function JoinPage() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<main className="p-6">Loading...</main>}>
+    <Suspense
+      fallback={
+        <main className="p-6" role="status">
+          Loading...
+        </main>
+      }
+    >
       <JoinPage />
     </Suspense>
   );

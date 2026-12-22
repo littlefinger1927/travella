@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { ensureGuestSession, messageOf } from "@/lib/session";
+import { ensureGuestSession } from "@/lib/session";
 
 type Trip = {
   id: string;
@@ -16,12 +16,14 @@ type Trip = {
 };
 type Member = { id: string; display_name: string; role: "organizer" | "member" };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function TripHome() {
   const { id } = useParams<{ id: string }>();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "denied">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -57,6 +59,10 @@ function TripHome() {
     let active = true;
     (async () => {
       try {
+        if (!UUID.test(id)) {
+          setState("denied");
+          return;
+        }
         const uid = await ensureGuestSession();
         const { data: t, error: tripError } = await supabase
           .from("trips")
@@ -82,8 +88,8 @@ function TripHome() {
         setState("ready");
       } catch (err) {
         if (!active) return;
-        setError(messageOf(err, "Could not load the trip."));
-        setState("denied");
+        console.error("Could not load the trip", err);
+        setState("error");
       }
     })();
     return () => {
@@ -98,16 +104,39 @@ function TripHome() {
       if (rpcError) throw rpcError;
       setReloads((n) => n + 1);
     } catch (err) {
-      setError(messageOf(err, "Could not reset the invite link."));
+      console.error("Could not reset the invite link", err);
+      setError("Could not reset the invite link. Please try again.");
     }
   }
 
-  if (state === "loading") return <main className="p-6">Loading...</main>;
+  if (state === "loading") {
+    return (
+      <main className="p-6" role="status">
+        Loading...
+      </main>
+    );
+  }
+  if (state === "error") {
+    return (
+      <main className="p-6">
+        <p role="alert">We couldn&apos;t load this trip. Check your connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setState("loading");
+            setReloads((n) => n + 1);
+          }}
+          className="mt-3 min-h-11 rounded-md bg-black px-5 text-white"
+        >
+          Retry
+        </button>
+      </main>
+    );
+  }
   if (state === "denied" || !trip) {
     return (
       <main className="p-6">
         <p>You are not a member of this trip. Ask the organizer for an invite link.</p>
-        {error && <p role="alert" className="text-red-700">{error}</p>}
       </main>
     );
   }
@@ -171,7 +200,13 @@ function TripHome() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<main className="p-6">Loading...</main>}>
+    <Suspense
+      fallback={
+        <main className="p-6" role="status">
+          Loading...
+        </main>
+      }
+    >
       <TripHome />
     </Suspense>
   );
