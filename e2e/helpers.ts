@@ -28,7 +28,9 @@ export async function joinAs(browser: Browser, inviteUrl: string, displayName: s
 
 export async function toggleDays(page: Page, days: string[]) {
   for (const day of days) {
-    const button = page.getByRole("button", { name: day, exact: true });
+    // The label gains ", N free" once anyone is free that day.
+    const escaped = day.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const button = page.getByRole("button", { name: new RegExp(`^${escaped}(, \\d+ free)?$`) });
     const before = await button.getAttribute("aria-pressed");
     await button.click();
     await expect(button).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
