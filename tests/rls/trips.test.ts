@@ -123,4 +123,105 @@ describe("trips and members row-level security", () => {
       { name: "Preview me", destination: "Lisbon", start_date: "2027-05-01", end_date: "2027-05-04" },
     ]);
   });
+
+  it("shows nothing to a visitor with no session", async () => {
+    const org = await guest();
+    await createTrip(org);
+    const v = visitor();
+    const t = await v.from("trips").select();
+    expect(t.data).toEqual([]);
+    const m = await v.from("members").select();
+    expect(m.data).toEqual([]);
+  });
+
+  it("denies a visitor the trip functions with a permission error", async () => {
+    const v = visitor();
+    const c = await v.rpc("create_trip", {
+      p_name: "x", p_destination: "y", p_start: null, p_end: null, p_size: null, p_display_name: "z",
+    });
+    expect(c.error?.code).toBe("42501");
+    const j = await v.rpc("join_trip", { p_code: "whatever", p_display_name: "z" });
+    expect(j.error?.code).toBe("42501");
+    const r = await v.rpc("rotate_invite_code", { p_trip: crypto.randomUUID() });
+    expect(r.error?.code).toBe("42501");
+  });
+
+  it("denies deleting trips and members", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    const friend = await guest();
+    await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "Leo" });
+    for (const c of [org, friend]) {
+      const t = await c.from("trips").delete().eq("id", trip.id);
+      expect(t.error?.code).toBe("42501");
+      const m = await c.from("members").delete().eq("trip_id", trip.id);
+      expect(m.error?.code).toBe("42501");
+    }
+  });
+
+  it("does not let the organizer update visibility", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    const r = await org.from("trips").update({ visibility: "published" }).eq("id", trip.id);
+    expect(r.error?.code).toBe("42501");
+  });
+
+  it("does not let a non-organizer change status", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    const friend = await guest();
+    await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "Leo" });
+    await friend.from("trips").update({ status: "cancelled" }).eq("id", trip.id);
+    const { data } = await org.from("trips").select("status").eq("id", trip.id);
+    expect(data).toEqual([{ status: "planning" }]);
+  });
+
+  it("keeps the organizer role when the organizer re-joins with their own code", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    const { error } = await org.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "Boss" });
+    expect(error).toBeNull();
+    const { data } = await org.from("members").select("display_name, role").eq("trip_id", trip.id);
+    expect(data).toEqual([{ display_name: "Boss", role: "organizer" }]);
+  });
+
+  it("rejects the code of a cancelled trip in join_trip and trip_preview", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    const upd = await org.from("trips").update({ status: "cancelled" }).eq("id", trip.id).select();
+    expect(upd.data?.[0]?.status).toBe("cancelled");
+    const friend = await guest();
+    const j = await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "Leo" });
+    expect(j.error?.message).toContain("invalid invite code");
+    const p = await visitor().rpc("trip_preview", { p_code: trip.invite_code });
+    expect(p.error).toBeNull();
+    expect(p.data).toEqual([]);
+  });
+
+  it("returns an empty preview for an unknown code", async () => {
+    const { data, error } = await visitor().rpc("trip_preview", { p_code: "does-not-exist" });
+    expect(error).toBeNull();
+    expect(data).toEqual([]);
+  });
+
+  it("generates 24-character hex invite codes, on create and on rotate", async () => {
+    const org = await guest();
+    const trip = await createTrip(org);
+    expect(trip.invite_code).toMatch(/^[0-9a-f]{24}$/);
+    const { data } = await org.rpc("rotate_invite_code", { p_trip: trip.id });
+    expect(data).toMatch(/^[0-9a-f]{24}$/);
+  });
+
+  it("rejects whitespace-only display names and trims valid ones", async () => {
+    const org = await guest();
+    await expect(createTrip(org, "Trip", "   ")).rejects.toBeTruthy();
+    const trip = await createTrip(org, "  Padded  ", "  Boss  ");
+    expect(trip.name).toBe("Padded");
+    const friend = await guest();
+    const bad = await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "   " });
+    expect(bad.error).not.toBeNull();
+    await friend.rpc("join_trip", { p_code: trip.invite_code, p_display_name: "  Leo " });
+    const { data } = await org.from("members").select("display_name").eq("trip_id", trip.id);
+    expect(data!.map((m) => m.display_name).sort()).toEqual(["Boss", "Leo"]);
+  });
 });
