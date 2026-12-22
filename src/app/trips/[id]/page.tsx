@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ensureGuestSession, messageOf } from "@/lib/session";
 
@@ -24,6 +24,34 @@ function TripHome() {
   const [state, setState] = useState<"loading" | "ready" | "denied">("loading");
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimer.current) clearTimeout(shareTimer.current);
+    };
+  }, []);
+
+  function flashShareNote(text: string) {
+    setShareNote(text);
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+    shareTimer.current = setTimeout(() => setShareNote(null), 4000);
+  }
+
+  async function shareInvite(inviteUrl: string, tripName: string) {
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: tripName, url: inviteUrl });
+        return;
+      }
+      await navigator.clipboard.writeText(inviteUrl);
+      flashShareNote("Link copied");
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      flashShareNote("Could not copy, select the link and copy it");
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -97,14 +125,26 @@ function TripHome() {
 
       <section className="mt-6">
         <h2 className="mb-2 font-medium">Invite friends</h2>
-        <input
-          readOnly
-          aria-label="Invite link"
-          value={inviteUrl}
-          data-testid="invite-link"
-          className="w-full rounded-md border border-neutral-300 px-3 py-2"
-          onFocus={(e) => e.currentTarget.select()}
-        />
+        <div className="flex gap-2">
+          <input
+            readOnly
+            aria-label="Invite link"
+            value={inviteUrl}
+            data-testid="invite-link"
+            className="min-w-0 flex-1 rounded-md border border-neutral-300 px-3 py-2"
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <button
+            type="button"
+            onClick={() => shareInvite(inviteUrl, trip.name)}
+            className="min-h-11 shrink-0 rounded-md bg-black px-4 text-white"
+          >
+            Share invite
+          </button>
+        </div>
+        <p role="status" className="mt-2 min-h-5 text-sm text-neutral-700">
+          {shareNote}
+        </p>
         {isOrganizer && (
           <button onClick={rotate} className="mt-2 text-sm underline">
             Reset invite link
