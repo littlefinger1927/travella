@@ -26,7 +26,6 @@ test("a group builds a schedule together, in order, live", async ({ browser }) =
   const org = await createTripAs(browser, "Lisbon weekend", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
   await lockMay3to4(org.page);
-  await friend.page.reload();
   await expect(friend.page.getByRole("heading", { name: "Mon, May 3" })).toBeVisible();
 
   // The organizer adds an untimed item first, then a timed one: the timed one is listed first.

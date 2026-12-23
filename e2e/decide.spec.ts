@@ -6,7 +6,6 @@ test("a group finds dates, votes on options, locks dates and confirms a proposal
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
 
   // The friend sees that no poll exists yet; the organizer opens one.
-  await friend.page.reload();
   await expect(friend.page.getByText("The organizer hasn't started the date poll yet.")).toBeVisible();
   await expect(friend.page.getByRole("button", { name: "Find dates" })).toHaveCount(0);
 
@@ -18,7 +17,6 @@ test("a group finds dates, votes on options, locks dates and confirms a proposal
 
   // Both mark days; the only shared stretch of two days is May 4 to May 5.
   await toggleDays(org.page, ["May 3, 2027", "May 4, 2027", "May 5, 2027"]);
-  await friend.page.reload();
   await expect(friend.page.getByText("Tap the days you're free")).toBeVisible();
   await toggleDays(friend.page, ["May 4, 2027", "May 5, 2027", "May 6, 2027"]);
 
@@ -77,7 +75,6 @@ test("members remove their own proposals and the organizer removes date options"
   await expect(org.page.getByText("Tap the days you're free")).toBeVisible();
   await toggleDays(org.page, ["May 3, 2027", "May 4, 2027"]);
 
-  await friend.page.reload();
   await expect(friend.page.getByText("Tap the days you're free")).toBeVisible();
   await toggleDays(friend.page, ["May 3, 2027", "May 4, 2027"]);
 

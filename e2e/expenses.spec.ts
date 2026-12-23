@@ -4,8 +4,6 @@ import { createTripAs, joinAs } from "./helpers";
 test("a group records expenses and settles up, live", async ({ browser }) => {
   const org = await createTripAs(browser, "Lisbon weekend", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
-  // Leo may join before Maya's live subscription is up; reload so she surely sees him.
-  await org.page.reload();
   await expect(org.page.getByTestId("members")).toContainText("Leo");
   const orgExp = org.page.getByRole("region", { name: "Expenses", exact: true });
   const friendExp = friend.page.getByRole("region", { name: "Expenses", exact: true });
@@ -94,7 +92,6 @@ test("a group records expenses and settles up, live", async ({ browser }) => {
 test("the organizer can pick the currency before any money is recorded", async ({ browser }) => {
   const org = await createTripAs(browser, "Tokyo trip", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
-  await org.page.reload();
   await expect(org.page.getByTestId("members")).toContainText("Leo");
   const exp = org.page.getByRole("region", { name: "Expenses", exact: true });
   const friendExp = friend.page.getByRole("region", { name: "Expenses", exact: true });
