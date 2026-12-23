@@ -1,5 +1,5 @@
 import { CATEGORY_LABELS } from "@/lib/budget";
-import { formatDay, formatFullDay } from "@/lib/dateOverlap";
+import { formatDay } from "@/lib/dateOverlap";
 import { formatMoney } from "@/lib/money";
 import { CATEGORIES, type ItineraryItem, type TripPlan } from "@/lib/planner";
 
@@ -60,8 +60,12 @@ function priceText(i: ItineraryItem): string {
   return `${usd(i.priceMinor)} ${i.pricingUnit === "per_person" ? "per person" : "per group"} (sample)`;
 }
 
-/** Day-by-day itinerary in a native details element (keyboard and screen reader friendly). */
-export function PlanItinerary({ plan }: { plan: Pick<TripPlan, "itinerary" | "startDate" | "title"> }) {
+/**
+ * Day-by-day itinerary in a native details element (keyboard and screen reader friendly).
+ * `writtenNote` is passed on a trip: it is exactly the note applying the plan writes on each activity and
+ * free-time item (built by the server from a fixed template), so the preview matches what is written.
+ */
+export function PlanItinerary({ plan, writtenNote }: { plan: Pick<TripPlan, "itinerary" | "startDate" | "title">; writtenNote?: string }) {
   const days = new Map<number, ItineraryItem[]>();
   for (const i of plan.itinerary) days.set(i.dayIndex, [...(days.get(i.dayIndex) ?? []), i]);
   return (
@@ -69,24 +73,35 @@ export function PlanItinerary({ plan }: { plan: Pick<TripPlan, "itinerary" | "st
       <summary className="cursor-pointer font-semibold text-cobalt-deep underline-offset-2 hover:underline">
         Day-by-day itinerary <span className="font-normal text-ink-soft">({days.size} days)</span>
       </summary>
+      {writtenNote && (
+        <p className="note mt-3 text-sm" data-testid="plan-written-note">
+          Applying the plan adds each activity and free-time item below with its title, its time and this note: <span className="font-semibold">{writtenNote}</span> Other lines
+          are shown here only.
+        </p>
+      )}
       <ol className="mt-3 flex flex-col gap-4">
         {[...days.entries()].map(([dayIndex, items]) => (
           <li key={dayIndex} data-testid="plan-day">
             <h4 className="display text-base">
               Day {dayIndex}
-              {items[0].day && <span className="font-normal text-ink-soft">, {formatFullDay(items[0].day) === items[0].day ? items[0].day : formatDay(items[0].day)}</span>}
+              {items[0].day && <span className="font-normal text-ink-soft">, {formatDay(items[0].day)}</span>}
             </h4>
             <ul className="mt-1 flex flex-col gap-1.5 text-sm">
-              {items.map((i, k) => (
-                <li key={`${i.startTime}-${k}`} className="grid grid-cols-[3rem_1fr] gap-x-2">
-                  <span className="tnum text-ink-soft">{i.startTime}</span>
-                  <span>
-                    <span className={i.kind === "activity" ? "font-semibold" : ""}>{i.title}</span>
-                    {i.kind === "activity" && <span className="tnum text-ink-soft"> · {priceText(i)}</span>}
-                    {i.kind !== "activity" && i.kind !== "meal_note" && i.note && <span className="block text-ink-soft">{i.note}</span>}
-                  </span>
-                </li>
-              ))}
+              {items.map((i, k) => {
+                const written = i.kind === "activity" || i.kind === "free_time";
+                return (
+                  <li key={`${i.startTime}-${k}`} className="grid grid-cols-[3rem_1fr] gap-x-2">
+                    <span className="tnum text-ink-soft">{i.startTime}</span>
+                    <span>
+                      <span className={i.kind === "activity" ? "font-semibold" : ""}>{i.title}</span>
+                      {i.kind === "activity" && <span className="tnum text-ink-soft"> · {priceText(i)}</span>}
+                      {writtenNote && !written && <span className="text-ink-soft"> (plan only)</span>}
+                      {!written && i.kind !== "meal_note" && i.note && <span className="block text-ink-soft">{i.note}</span>}
+                      {i.kind === "meal_note" && i.note && <span className="block text-ink-soft">{i.note}</span>}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </li>
         ))}

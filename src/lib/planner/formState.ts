@@ -22,6 +22,8 @@ export type FormState = {
   includeFlights: boolean;
   dietary: Dietary[];
   accessibility: Accessibility[];
+  /** Whether food and access reminders are saved in the plan that goes to the trip (default off). */
+  includeReminders: boolean;
 };
 
 export const INITIAL_FORM: FormState = {
@@ -41,6 +43,7 @@ export const INITIAL_FORM: FormState = {
   includeFlights: true,
   dietary: [],
   accessibility: [],
+  includeReminders: false,
 };
 
 export const STEP_TITLES = ["Budget and group", "Where and when", "What you like", "Needs"] as const;

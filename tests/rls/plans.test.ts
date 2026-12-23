@@ -153,7 +153,37 @@ describe("save_plan_proposals validation", () => {
       ["item without a title", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], title: "" }] }]],
       ["item with a negative price", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], priceMinor: -5 }] }]],
       ["item with a huge price", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], priceMinor: 1e12 }] }]],
-      ["oversize payload", [{ ...clone(good), padding: "a".repeat(120000) }]],
+      ["oversize once rebuilt", [{ ...clone(good), itinerary: Array.from({ length: 400 }, () => ({ ...good.itinerary[1], title: "t".repeat(120), note: "n".repeat(500) })) }]],
+      ["nights 0", [{ ...clone(good), nights: 0 }]],
+      ["nights 61", [{ ...clone(good), nights: 61 }]],
+      ["people 201", [{ ...clone(good), people: 201 }]],
+      ["fractional people", [{ ...clone(good), people: 2.5 }]],
+      ["bad budget mode", [{ ...clone(good), budgetMode: "weekly" }]],
+      ["fitsBudget as text", [{ ...clone(good), fitsBudget: "yes" }]],
+      ["negative over budget", [{ ...clone(good), overBudgetMinor: -1 }]],
+      ["huge per person", [{ ...clone(good), perPersonMinor: 1e13 }]],
+      ["bad style", [{ ...clone(good), style: "lavish" }]],
+      ["bad variant", [{ ...clone(good), variant: "wild" }]],
+      ["start date that is not real", [{ ...clone(good), startDate: "2027-02-31" }]],
+      ["start date in 1999", [{ ...clone(good), startDate: "1999-12-31" }]],
+      ["start date in 2101", [{ ...clone(good), startDate: "2101-01-01" }]],
+      ["summary as number", [{ ...clone(good), summary: 5 }]],
+      ["title with a control character", [{ ...clone(good), title: "a\u0007b" }]],
+      ["breakdown with an eighth key", [{ ...clone(good), budgetBreakdown: { ...good.budgetBreakdown, extra: 0 } }]],
+      ["21 assumptions", [{ ...clone(good), assumptions: Array.from({ length: 21 }, () => "a") }]],
+      ["a 301 character note", [{ ...clone(good), notes: ["n".repeat(301)] }]],
+      ["assumptions with a non-string", [{ ...clone(good), assumptions: [1] }]],
+      ["item day not a real date", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], day: "2027-13-01" }] }]],
+      ["item day in 1999", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], day: "1999-05-01" }] }]],
+      ["item day as number", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], day: 20270501 }] }]],
+      ["item time 25:00", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], startTime: "25:00" }] }]],
+      ["item dayIndex 0", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], dayIndex: 0 }] }]],
+      ["item dayIndex 62", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], dayIndex: 62 }] }]],
+      ["item kind unknown", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], kind: "booking" }] }]],
+      ["item pricing unit unknown", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], pricingUnit: "per_night" }] }]],
+      ["item note 501 characters", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], note: "n".repeat(501) }] }]],
+      ["item activityId 61 characters", [{ ...clone(good), itinerary: [{ ...good.itinerary[0], activityId: "a".repeat(61) }] }]],
+      ["item that is not an object", [{ ...clone(good), itinerary: ["x"] }]],
     ];
     for (const [name, plans] of bad) {
       const r = await save(c.org, c.tripId, plans);
@@ -178,23 +208,38 @@ describe("save_plan_proposals validation", () => {
     expect((await c.friend.from("plan_proposals").select("id").eq("trip_id", c.tripId)).data).toHaveLength(12);
   });
 
-  it("caps the trip at 30 rows in total, and one member cannot use up everyone else's share", async () => {
+  it("counts only proposed and applied plans towards the trip's 30, and keeps 6 for the organizer", async () => {
     const c = await setup();
     const plans = plansFor();
-    // Three members fill 12 + 12 + 6 = 30 rows (the organizer stops at 6).
+    // Two members fill their 12 each: 24 live plans. Members are now stopped by the reserve.
     for (let i = 0; i < 4; i++) expect((await save(c.friend, c.tripId, plans)).error).toBeNull();
     for (let i = 0; i < 4; i++) expect((await save(c.third, c.tripId, plans)).error).toBeNull();
-    expect((await save(c.friend, c.tripId, [plans[0]])).error?.message).toContain("saved the most plans you can");
-    // Friend and third together hold 24; the organizer still has room for 6 of their own.
-    expect((await save(c.org, c.tripId, plans)).error).toBeNull();
-    expect((await save(c.org, c.tripId, plans)).error).toBeNull();
-    expect((await c.org.from("plan_proposals").select("id").eq("trip_id", c.tripId)).data).toHaveLength(30);
-    const full = await save(c.org, c.tripId, [plans[0]]);
-    expect(full.error?.message).toContain("most plans it can hold (30)");
-    // A fourth member is now blocked by the trip total even though they have saved nothing.
     const fourth = await guest();
     expect((await fourth.rpc("join_trip", { p_code: c.inviteCode, p_display_name: "Zed" })).error).toBeNull();
-    expect((await save(fourth, c.tripId, [plans[0]])).error?.message).toContain("most plans it can hold (30)");
+    const blocked = await save(fourth, c.tripId, [plans[0]]);
+    expect(blocked.error?.message).toContain("most plans it can hold for members (24)");
+    // A member cannot lock the organizer out: the organizer still has the reserved 6.
+    for (let i = 0; i < 2; i++) expect((await save(c.org, c.tripId, plans)).error).toBeNull();
+    expect((await c.org.from("plan_proposals").select("id").eq("trip_id", c.tripId)).data).toHaveLength(30);
+    expect((await save(c.org, c.tripId, [plans[0]])).error?.message).toContain("most plans it can hold (30)");
+  });
+
+  it("does not count dismissed stubs towards the trip total, so they cannot lock anyone out", async () => {
+    const c = await setup();
+    const plans = plansFor();
+    // The friend saves and dismisses 12 times: 12 stubs, 0 live plans.
+    for (let i = 0; i < 4; i++) {
+      const r = await save(c.friend, c.tripId, plans);
+      expect(r.error).toBeNull();
+      for (const id of r.data as string[]) expect((await c.friend.rpc("dismiss_plan_proposal", { p_proposal: id })).error).toBeNull();
+    }
+    // The friend is stopped by their own per-member cap, not the trip's total.
+    expect((await save(c.friend, c.tripId, [plans[0]])).error?.message).toContain("saved the most plans you can");
+    // Everyone else still has the full live allowance: third 12 + organizer 6 + ... all succeed.
+    for (let i = 0; i < 4; i++) expect((await save(c.third, c.tripId, plans)).error).toBeNull();
+    for (let i = 0; i < 2; i++) expect((await save(c.org, c.tripId, plans)).error).toBeNull();
+    const live = await c.org.from("plan_proposals").select("id").eq("trip_id", c.tripId).eq("status", "proposed");
+    expect(live.data).toHaveLength(18);
   });
 
   it("clears a dismissed plan's payload but keeps the row", async () => {
@@ -218,6 +263,86 @@ describe("save_plan_proposals validation", () => {
   });
 });
 
+describe("rebuilt, whitelisted storage", () => {
+  it("stores a rebuilt object: unknown keys are dropped, known ones are normalized", async () => {
+    const c = await setup();
+    const good = clone(plansFor()[1]);
+    const dirty = {
+      ...good,
+      padding: "a".repeat(50000),
+      evil: { nested: true },
+      title: "  Lisbon: Balanced  ",
+      itinerary: good.itinerary.map((i) => ({ ...i, bookingUrl: "https://example.com", rating: 5, category: "food" })),
+    };
+    const r = await save(c.org, c.tripId, [dirty]);
+    expect(r.error).toBeNull();
+    const { data } = await c.org.from("plan_proposals").select("title, payload").eq("trip_id", c.tripId).single();
+    expect(data!.title).toBe("Lisbon: Balanced");
+    expect(data!.payload.title).toBe("Lisbon: Balanced");
+    expect(Object.keys(data!.payload).sort()).toEqual(
+      ["assumptions", "budgetBreakdown", "budgetMinor", "budgetMode", "budgetTotalMinor", "budgetUsedPercent", "currency", "destination", "destinationId", "fitsBudget", "id", "itinerary", "nights", "notes", "overBudgetMinor", "people", "perPersonMinor", "priceConfidence", "startDate", "style", "summary", "title", "totalMinor", "variant"].sort(),
+    );
+    for (const item of data!.payload.itinerary) {
+      expect(Object.keys(item).sort()).toEqual(["activityId", "day", "dayIndex", "kind", "note", "priceMinor", "pricingUnit", "startTime", "title"]);
+    }
+    const text = JSON.stringify(data!.payload);
+    expect(text).not.toContain("evil");
+    expect(text).not.toContain("example.com");
+    expect(text).not.toContain("padding");
+    // A genuine plan survives untouched, apart from the keys the screen never reads.
+    expect(data!.payload.itinerary).toHaveLength(good.itinerary.length);
+    expect(data!.payload.budgetBreakdown).toEqual(good.budgetBreakdown);
+  });
+
+  it("accepts real plans for every destination and variant, within the size limit", async () => {
+    const c = await setup();
+    for (const destinationId of ["bali", "mexico-city", "cape-town", "lisbon", "tokyo", "reykjavik"]) {
+      const plans = plansFor({ destinationId, nights: 21, dietary: ["vegetarian", "vegan", "halal", "kosher", "gluten_free", "allergies"], accessibility: ["step_free", "limited_walking", "visual", "hearing"], interests: [] });
+      for (const plan of plans) expect((await save(c.org, c.tripId, [plan])).error, `${destinationId} ${plan.title}`).toBeNull();
+      await c.org.rpc("purge_dismissed_plans", { p_trip: c.tripId });
+      const { data } = await c.org.from("plan_proposals").select("id").eq("trip_id", c.tripId);
+      for (const row of data!) await c.org.rpc("dismiss_plan_proposal", { p_proposal: row.id });
+      await c.org.rpc("purge_dismissed_plans", { p_trip: c.tripId });
+    }
+  });
+});
+
+describe("purge_dismissed_plans", () => {
+  it("lets only the organizer hard-delete dismissed stubs, never live plans", async () => {
+    const c = await setup();
+    const keep = await saveOne(c, c.friend);
+    const applied = await saveOne(c);
+    const gone1 = await saveOne(c, c.friend);
+    const gone2 = await saveOne(c, c.third);
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: applied })).error).toBeNull();
+    for (const id of [gone1]) expect((await c.friend.rpc("dismiss_plan_proposal", { p_proposal: id })).error).toBeNull();
+    expect((await c.third.rpc("dismiss_plan_proposal", { p_proposal: gone2 })).error).toBeNull();
+    expect((await c.friend.rpc("purge_dismissed_plans", { p_trip: c.tripId })).error?.message).toContain("only the organizer can clear");
+    expect((await c.stranger.rpc("purge_dismissed_plans", { p_trip: c.tripId })).error).not.toBeNull();
+    expect((await visitor().rpc("purge_dismissed_plans", { p_trip: c.tripId })).error).not.toBeNull();
+    const r = await c.org.rpc("purge_dismissed_plans", { p_trip: c.tripId });
+    expect(r.error).toBeNull();
+    expect(r.data).toBe(2);
+    const { data } = await c.org.from("plan_proposals").select("id, status").eq("trip_id", c.tripId).order("created_at");
+    expect(data!.map((d) => d.id).sort()).toEqual([keep, applied].sort());
+    expect((await c.org.rpc("purge_dismissed_plans", { p_trip: c.tripId })).data).toBe(0);
+  });
+
+  it("gives a member their room back and refuses on a closed trip", async () => {
+    const c = await setup();
+    const plans = plansFor();
+    for (let i = 0; i < 4; i++) {
+      const r = await save(c.friend, c.tripId, plans);
+      for (const id of r.data as string[]) await c.friend.rpc("dismiss_plan_proposal", { p_proposal: id });
+    }
+    expect((await save(c.friend, c.tripId, [plans[0]])).error?.message).toContain("saved the most plans you can");
+    expect((await c.org.rpc("purge_dismissed_plans", { p_trip: c.tripId })).data).toBe(12);
+    expect((await save(c.friend, c.tripId, [plans[0]])).error).toBeNull();
+    expect((await c.org.from("trips").update({ status: "cancelled" }).eq("id", c.tripId)).error).toBeNull();
+    expect((await c.org.rpc("purge_dismissed_plans", { p_trip: c.tripId })).error?.message).toContain("this trip is closed");
+  });
+});
+
 describe("preferences", () => {
   it("never stores the free-text departure city", async () => {
     const c = await setup();
@@ -226,6 +351,20 @@ describe("preferences", () => {
     expect(data!.payload.departureCity).toBeUndefined();
     expect(JSON.stringify(data!.payload)).not.toContain("Chicago");
     expect(data!.payload.budgetMinor).toBe(400000);
+  });
+
+  it("never stores dietary or access answers, or anything else the plan does not need", async () => {
+    const c = await setup();
+    const sensitive = { ...prefs, dietary: ["halal", "kosher", "allergies", "gluten_free"], accessibility: ["step_free", "limited_walking", "visual", "hearing"], notes: "diabetic", extra: { x: 1 } };
+    expect((await save(c.org, c.tripId, [plansFor()[0]], sensitive)).error).toBeNull();
+    const { data } = await c.org.from("trip_preferences").select("payload").eq("trip_id", c.tripId).single();
+    expect(Object.keys(data!.payload).sort()).toEqual(
+      ["accommodation", "budgetMinor", "budgetMode", "destinationId", "destinationMode", "includeFlights", "interests", "nights", "people", "startDate", "style"].sort(),
+    );
+    const text = JSON.stringify(data!.payload);
+    for (const word of ["halal", "kosher", "allerg", "gluten", "step_free", "limited_walking", "visual", "hearing", "diabetic", "Chicago", "dietary", "accessibility"]) {
+      expect(text, word).not.toContain(word);
+    }
   });
 
   it("lets a member create them only when none exist, and only the organizer overwrite them", async () => {
@@ -400,10 +539,33 @@ describe("apply_plan_proposal", () => {
       expect(row.added_by).toBe(c.orgMember);
       expect(row.day >= "2027-05-01" && row.day <= "2027-05-04").toBe(true);
     }
-    // Only activities and free time became items; arrival, departure and food reminders ride in a note.
+    // Only activities and free time became items; the note is the server's fixed template, never text from the plan.
     expect(rows!.some((x) => /^Arrive in/.test(x.title) || /^Head home/.test(x.title) || /^Food:/.test(x.title))).toBe(false);
-    expect(rows!.find((x) => x.day === "2027-05-01")!.note).toContain("Arrive in Lisbon");
-    expect(rows!.some((x) => (x.note ?? "").includes("check each place before you go"))).toBe(true);
+    for (const row of rows!) expect(row.note).toBe('From the plan "Lisbon: Balanced" saved by Organizer (sample estimate)');
+  });
+
+  it("writes no free text from the plan: a hostile note, link or title suffix never reaches the itinerary", async () => {
+    const c = await setup({ lock: true });
+    const plan = clone(plansFor()[1]);
+    plan.itinerary = plan.itinerary.map((i) => ({ ...i, note: "Click https://evil.example/pay now", activityId: "x" }));
+    const id = await saveOne(c, c.org, plan);
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id })).error).toBeNull();
+    const { data: rows } = await c.org.from("itinerary_items").select("title, note, start_time").eq("trip_id", c.tripId);
+    expect(rows!.length).toBeGreaterThan(0);
+    for (const row of rows!) {
+      expect(row.note).not.toContain("evil.example");
+      expect(row.note).toMatch(/^From the plan "Lisbon: Balanced" saved by Organizer \(sample estimate\)$/);
+    }
+    const titles = plan.itinerary.filter((i) => i.kind === "activity" || i.kind === "free_time").map((i) => i.title).sort();
+    expect(rows!.map((r) => r.title).sort()).toEqual(titles);
+  });
+
+  it("names the member who saved the plan, not the organizer who applied it", async () => {
+    const c = await setup({ lock: true });
+    const id = await saveOne(c, c.friend);
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id })).error).toBeNull();
+    const { data: rows } = await c.org.from("itinerary_items").select("note").eq("trip_id", c.tripId);
+    for (const row of rows!) expect(row.note).toBe('From the plan "Lisbon: Balanced" saved by Leo (sample estimate)');
   });
 
   it("drops items outside the locked dates and counts them", async () => {
@@ -552,7 +714,9 @@ describe.skipIf(!dockerAvailable)("realtime guard parity", () => {
   });
 
   it("only lets the database functions, not clients or anon, run the internal check", () => {
-    expect(psql(`select has_function_privilege('authenticated', 'public.check_plan_payload(jsonb)', 'execute'), has_function_privilege('anon', 'public.check_plan_payload(jsonb)', 'execute');`)).toBe("f|f");
+    expect(psql(`select has_function_privilege('authenticated', 'public.build_plan_payload(jsonb)', 'execute'), has_function_privilege('anon', 'public.build_plan_payload(jsonb)', 'execute');`)).toBe("f|f");
+    expect(psql(`select has_function_privilege('authenticated', 'public.build_preferences_payload(jsonb)', 'execute'), has_function_privilege('authenticated', 'public.plan_int(jsonb, text, bigint, bigint)', 'execute');`)).toBe("f|f");
+    expect(psql(`select has_function_privilege('anon', 'public.purge_dismissed_plans(uuid)', 'execute'), has_function_privilege('authenticated', 'public.purge_dismissed_plans(uuid)', 'execute');`)).toBe("f|t");
     expect(psql(`select has_function_privilege('anon', 'public.apply_plan_proposal(uuid, bigint, text)', 'execute'), has_function_privilege('authenticated', 'public.apply_plan_proposal(uuid, bigint, text)', 'execute');`)).toBe("f|t");
   });
 });

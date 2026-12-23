@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { PlannerInput, TripPlan } from "./planner";
+import { parsePlan, type PlannerInput, type TripPlan } from "./planner";
 
 export type PlanStatus = "proposed" | "applied" | "dismissed";
 
@@ -8,7 +8,8 @@ export type PlanProposalRow = {
   trip_id: string;
   title: string;
   destination: string;
-  payload: TripPlan;
+  /** The parsed plan, or null when the stored payload is empty or not something this screen can show. */
+  plan: TripPlan | null;
   total_minor: number;
   status: PlanStatus;
   created_by: string;
@@ -44,7 +45,10 @@ export async function loadPlans(tripId: string): Promise<PlansData> {
   if (proposals.error) throw proposals.error;
   if (prefs.error) throw prefs.error;
   return {
-    proposals: (proposals.data ?? []).map((p) => ({ ...p, total_minor: Number(p.total_minor) })) as PlanProposalRow[],
+    proposals: (proposals.data ?? []).map((row) => {
+      const { payload, ...rest } = row;
+      return { ...rest, total_minor: Number(row.total_minor), plan: row.status === "dismissed" ? null : parsePlan(payload) } as PlanProposalRow;
+    }),
     hasPreferences: !!prefs.data,
   };
 }
@@ -55,10 +59,16 @@ async function call(fn: string, args: Record<string, unknown>) {
   return data;
 }
 
-/** The free-text departure city is display only: it is never sent. */
-export function preferencesPayload(input: PlannerInput): Omit<PlannerInput, "departureCity"> {
-  const { departureCity: _city, ...rest } = input;
+/**
+ * Only what the plan needs is sent as the saved answers. The departure city, dietary and access answers
+ * are never sent (the server drops them too).
+ */
+export function preferencesPayload(input: PlannerInput) {
+  const { departureCity: _city, dietary: _diet, accessibility: _access, departureRegion: _region, ...rest } = input;
   void _city;
+  void _diet;
+  void _access;
+  void _region;
   return rest;
 }
 
@@ -75,5 +85,5 @@ export const applyPlanProposal = (proposal: string, budget: { minor: number; mod
     p_budget_mode: budget ? budget.mode : null,
   }) as Promise<ApplyResult>;
 
-/** A dismissed proposal keeps its row but its plan is cleared: it is a stub, never shown as a plan. */
-export const isPlanStub = (p: PlanProposalRow): boolean => !p.payload || typeof p.payload !== "object" || !("itinerary" in p.payload);
+/** Organizer only: permanently delete dismissed plan stubs. Returns how many were removed. */
+export const purgeDismissedPlans = (trip: string) => call("purge_dismissed_plans", { p_trip: trip }) as Promise<number>;

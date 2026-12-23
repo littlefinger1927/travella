@@ -241,7 +241,10 @@ export function PlannerForm({ form, setForm, step, errors, onBack, onNext, onSub
 
         {step === 3 && (
           <>
-            <p className="note">We use these to filter sample activities and add reminders; always check each place yourself.</p>
+            <p className="note">
+              These answers shape your plans. If you start a trip, any reminders we add (for example &quot;look for vegetarian options&quot;) are saved in the plan, which everyone in the trip can see.
+            </p>
+            <p className="text-sm text-ink-soft">We use them to filter sample activities and add reminders. Always check each place yourself.</p>
             <Group legend="Dietary needs">
               {DIETARY_OPTIONS.map(([id, label]) => (
                 <label key={id} className={tick}>
@@ -258,6 +261,10 @@ export function PlannerForm({ form, setForm, step, errors, onBack, onNext, onSub
                 </label>
               ))}
             </Group>
+            <label className={`${tick} self-start`}>
+              <input type="checkbox" checked={form.includeReminders} onChange={(e) => set("includeReminders", e.target.checked)} className="size-4 accent-cobalt" />
+              Include these reminders in the plan I save
+            </label>
           </>
         )}
 

@@ -6,11 +6,18 @@ import { PlanResults } from "@/components/planner/PlanResults";
 import { PlannerForm } from "@/components/planner/PlannerForm";
 import { addDays } from "@/lib/dateOverlap";
 import { friendlyError } from "@/lib/friendlyError";
-import { generatePlans, INITIAL_FORM, STEP_TITLES, stepErrors, toPlannerInput, validatePlannerInput, type FormState, type PlannerInput, type PlannerResult, type TripPlan } from "@/lib/planner";
+import { generatePlans, INITIAL_FORM, redactPlanForSharing, STEP_TITLES, stepErrors, toPlannerInput, validatePlannerInput, type FormState, type PlannerInput, type PlannerResult, type TripPlan } from "@/lib/planner";
 import { savePlanProposals } from "@/lib/plannerApi";
 import { ensureGuestSession, messageOf } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { validateTripInput } from "@/lib/tripInput";
+
+function sharingNote(f: FormState): string | null {
+  if (f.dietary.length === 0 && f.accessibility.length === 0) return null;
+  return f.includeReminders
+    ? "You chose to include your food and access reminders: they will be saved in the plan, which everyone in the trip can see."
+    : "Your food and access reminders are shown here only. They will not be saved to the trip.";
+}
 
 export default function PlanPage() {
   const router = useRouter();
@@ -82,7 +89,8 @@ export default function PlanPage() {
       });
       if (error) throw error;
       tripId = data.id as string;
-      await savePlanProposals(tripId, input, [plan]);
+      // Only the redacted copy is saved: what goes to the trip is visible to everyone in it.
+      await savePlanProposals(tripId, input, [redactPlanForSharing(plan, form.includeReminders)]);
       router.push(`/trips/${tripId}`);
     } catch (err) {
       console.error("Could not start the trip", err);
@@ -113,6 +121,7 @@ export default function PlanPage() {
             startingId={startingId}
             error={startError}
             tripLink={tripLink}
+            sharingNote={sharingNote(form)}
             onStart={(p) => void start(p)}
             onChange={() => {
               setResult(null);

@@ -11,13 +11,14 @@ type Props = {
   startingId: string | null;
   error: string | null;
   tripLink: string | null;
+  sharingNote: string | null;
   onStart: (plan: TripPlan) => void;
   onChange: () => void;
 };
 
 const usd = (minor: number) => formatMoney(minor, "USD");
 
-export function PlanResults({ result, name, onName, startingId, error, tripLink, onStart, onChange }: Props) {
+export function PlanResults({ result, name, onName, startingId, error, tripLink, sharingNote, onStart, onChange }: Props) {
   const { plans, reason } = result;
   if (plans.length === 0) {
     return (
@@ -54,6 +55,9 @@ export function PlanResults({ result, name, onName, startingId, error, tripLink,
         Your name (for the trip)
         <input value={name} onChange={(e) => onName(e.target.value)} maxLength={40} className="field" placeholder="Maya" autoComplete="nickname" />
       </label>
+      <p className="text-sm text-ink-soft" data-testid="plan-sharing-note">
+        Starting a trip saves the plan to it, and everyone in the trip can see it. {sharingNote}
+      </p>
       {error && (
         <div role="alert" className="alert">
           {error}{" "}
