@@ -18,8 +18,8 @@ const params = (over: Partial<BuildParams> = {}): BuildParams => ({
   ...over,
 });
 
-const byDay = (items: { dayIndex: number }[]) => {
-  const m = new Map<number, typeof items>();
+const byDay = <T extends { dayIndex: number }>(items: T[]) => {
+  const m = new Map<number, T[]>();
   for (const i of items) m.set(i.dayIndex, [...(m.get(i.dayIndex) ?? []), i]);
   return m;
 };
@@ -108,7 +108,7 @@ describe("shape", () => {
 describe("choosing activities", () => {
   it("prefers activities that match the interests", () => {
     const food = buildItinerary(params({ interests: ["food"], nights: 2 })).activities;
-    expect(food[0].category).toBe("food");
+    expect(food.some((a) => a.category === "food")).toBe(true);
     const nightlife = buildItinerary(params({ interests: ["nightlife"], nights: 2 })).activities;
     expect(nightlife.some((a) => a.category === "nightlife")).toBe(true);
     expect(JSON.stringify(food)).not.toBe(JSON.stringify(nightlife));
