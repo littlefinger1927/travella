@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 
 export type TableFilter = {
@@ -48,8 +49,11 @@ type Handlers = {
   knowsRow: (id: string) => boolean;
 };
 
+/** Reloads are debounced by this long, so a burst of events causes one refetch. */
+export const RELOAD_DEBOUNCE_MS = 200;
+
 /**
- * Subscribes to one trip's changes.
+ * Opens a realtime channel for one trip and returns a function that closes it.
  *
  * Inserts and updates are filtered on the server (`trip_id=eq.<trip>`; `id=eq.<trip>` for trips),
  * and row-level security still applies to them. Supabase realtime does not apply filters or RLS to
@@ -57,44 +61,73 @@ type Handlers = {
  * unfiltered DELETE listener is added per table; it only carries the opaque row id (nothing about
  * trips, members or dates) and only triggers a reload when that id is one this client has loaded.
  *
- * `handlers` may change on every render; the latest ones are always used.
+ * Changes that happen before the channel is live (someone joins while it is connecting) are never
+ * delivered, and neither are those during a dropped connection. So every time the channel reaches
+ * SUBSCRIBED, including after an automatic reconnect, the trip and its data are reloaded. SUBSCRIBED
+ * only means the join was accepted; the server confirms it is streaming Postgres changes with a later
+ * "Subscribed to PostgreSQL" system message, so the same reload runs again then. Both reloads are
+ * debounced into one when close together. Reloading does not touch the channel, so this cannot loop.
+ *
+ * `getHandlers` is read on every event so the latest handlers are always used.
  */
+export function subscribeToTrip(
+  client: Pick<SupabaseClient, "channel" | "removeChannel">,
+  tripId: string,
+  getHandlers: () => Handlers,
+): () => void {
+  let tripTimer: ReturnType<typeof setTimeout> | null = null;
+  let dataTimer: ReturnType<typeof setTimeout> | null = null;
+  let closed = false;
+  const fireTrip = () => {
+    if (tripTimer) clearTimeout(tripTimer);
+    tripTimer = setTimeout(() => getHandlers().onTripChanged(), RELOAD_DEBOUNCE_MS);
+  };
+  const fireData = () => {
+    if (dataTimer) clearTimeout(dataTimer);
+    dataTimer = setTimeout(() => getHandlers().onDataChanged(), RELOAD_DEBOUNCE_MS);
+  };
+
+  const channel = client.channel(`decide-${tripId}`);
+  for (const { table, filter, tripLevel } of tripFilters(tripId)) {
+    channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, () => {
+      if (tripLevel) fireTrip();
+      fireData();
+    });
+  }
+  for (const table of DELETE_TABLES) {
+    channel.on("postgres_changes", { event: "DELETE", schema: "public", table }, (payload) => {
+      const id = (payload.old as { id?: unknown } | undefined)?.id;
+      if (typeof id === "string" && getHandlers().knowsRow(id)) fireData();
+    });
+  }
+  const catchUp = () => {
+    if (closed) return;
+    fireTrip();
+    fireData();
+  };
+  // The server confirms that it is really streaming Postgres changes with this system message, which
+  // can arrive seconds after SUBSCRIBED (seen on a cold local stack). A change in between is lost, so
+  // catch up again here.
+  channel.on("system", {}, (payload: { extension?: string; status?: string } | undefined) => {
+    if (payload?.extension === "postgres_changes" && payload.status === "ok") catchUp();
+  });
+  channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") catchUp();
+  });
+  return () => {
+    closed = true;
+    if (tripTimer) clearTimeout(tripTimer);
+    if (dataTimer) clearTimeout(dataTimer);
+    void client.removeChannel(channel);
+  };
+}
+
+/** Subscribes to one trip's changes for as long as the component is mounted. See `subscribeToTrip`. */
 export function useTripRealtime(tripId: string, handlers: Handlers) {
   const latest = useRef(handlers);
   useEffect(() => {
     latest.current = handlers;
   });
 
-  useEffect(() => {
-    let tripTimer: ReturnType<typeof setTimeout> | null = null;
-    let dataTimer: ReturnType<typeof setTimeout> | null = null;
-    const fireTrip = () => {
-      if (tripTimer) clearTimeout(tripTimer);
-      tripTimer = setTimeout(() => latest.current.onTripChanged(), 200);
-    };
-    const fireData = () => {
-      if (dataTimer) clearTimeout(dataTimer);
-      dataTimer = setTimeout(() => latest.current.onDataChanged(), 200);
-    };
-
-    const channel = supabase.channel(`decide-${tripId}`);
-    for (const { table, filter, tripLevel } of tripFilters(tripId)) {
-      channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, () => {
-        if (tripLevel) fireTrip();
-        fireData();
-      });
-    }
-    for (const table of DELETE_TABLES) {
-      channel.on("postgres_changes", { event: "DELETE", schema: "public", table }, (payload) => {
-        const id = (payload.old as { id?: unknown } | undefined)?.id;
-        if (typeof id === "string" && latest.current.knowsRow(id)) fireData();
-      });
-    }
-    channel.subscribe();
-    return () => {
-      if (tripTimer) clearTimeout(tripTimer);
-      if (dataTimer) clearTimeout(dataTimer);
-      void supabase.removeChannel(channel);
-    };
-  }, [tripId]);
+  useEffect(() => subscribeToTrip(supabase, tripId, () => latest.current), [tripId]);
 }

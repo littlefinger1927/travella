@@ -107,7 +107,6 @@ test("only the organizer is told when more people joined than the group size", a
   await expect(friend.getByTestId("members")).toContainText("Leo");
   await expect(friend.getByText(notice)).toHaveCount(0);
 
-  await org.reload();
   await expect(org.getByRole("status").filter({ hasText: notice })).toBeVisible();
   await expect(org.getByRole("status").filter({ hasText: "Update it if the plan has changed." })).toBeVisible();
 
