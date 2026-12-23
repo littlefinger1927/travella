@@ -94,7 +94,7 @@ export function currencyDigits(currency: string): number {
  * Text to minor units, en-US style ("12", "12.5", "1,234.50"), or null when it is not a clean
  * positive amount within the cap for that currency. Pure string work: no floats.
  */
-export function parseAmount(text: string, currency: string): number | null {
+export function parseAmount(text: string, currency: string, max: number = MAX_AMOUNT_MINOR): number | null {
   const t = text.trim();
   const m = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/.exec(t);
   if (!m) return null;
@@ -102,9 +102,9 @@ export function parseAmount(text: string, currency: string): number | null {
   const fraction = m[2] ?? "";
   if (fraction.length > digits) return null;
   const whole = m[1].replace(/,/g, "").replace(/^0+(?=\d)/, "");
-  if (whole.length > 10) return null;
+  if (whole.length > String(max).length) return null;
   const minor = Number(whole) * 10 ** digits + Number(fraction.padEnd(digits, "0") || "0");
-  if (!Number.isSafeInteger(minor) || minor < 1 || minor > MAX_AMOUNT_MINOR) return null;
+  if (!Number.isSafeInteger(minor) || minor < 1 || minor > max) return null;
   return minor;
 }
 

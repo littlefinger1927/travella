@@ -5,6 +5,10 @@ export type TripSummary = {
   end_date: string | null;
   /** ISO 4217 code, one per trip. */
   currency: string;
+  group_size: number | null;
+  /** Minor units of `currency`; null = no budget. */
+  budget_minor: number | null;
+  budget_mode: "total" | "per_person";
 };
 
 export type TripMember = {

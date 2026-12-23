@@ -22,6 +22,7 @@ describe("tripFilters", () => {
       "itinerary_items",
       "expenses",
       "settlements",
+      "budget_items",
     ]) {
       expect(filters.find((f) => f.table === t)?.filter, t).toBe(`trip_id=eq.${trip}`);
     }

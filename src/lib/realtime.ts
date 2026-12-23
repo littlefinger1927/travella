@@ -21,6 +21,7 @@ export const DELETE_TABLES = [
   "itinerary_items",
   "expenses",
   "settlements",
+  "budget_items",
 ] as const;
 
 export function tripFilters(tripId: string): TableFilter[] {
@@ -37,6 +38,7 @@ export function tripFilters(tripId: string): TableFilter[] {
     byTrip("itinerary_items"),
     byTrip("expenses"),
     byTrip("settlements"),
+    byTrip("budget_items"),
   ];
 }
 
