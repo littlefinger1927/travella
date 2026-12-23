@@ -132,6 +132,8 @@ function makePlan(input: PlannerInput, dest: Destination, style: Style, pacing: 
     currency: "USD",
     totalMinor: cost.totalMinor,
     perPersonMinor: cost.perPersonMinor,
+    budgetMinor: input.budgetMinor,
+    budgetMode: input.budgetMode,
     budgetTotalMinor: budgetTotal,
     budgetBreakdown: cost.breakdown,
     ...fit,

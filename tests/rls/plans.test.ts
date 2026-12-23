@@ -91,7 +91,7 @@ describe("access", () => {
     expect((await c.friend.from("trip_preferences").select("id")).data).toHaveLength(1);
     expect((await save(c.stranger, c.tripId, [plansFor()[0]])).error).not.toBeNull();
     expect((await c.stranger.rpc("dismiss_plan_proposal", { p_proposal: id })).error).not.toBeNull();
-    expect((await c.stranger.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false })).error).not.toBeNull();
+    expect((await c.stranger.rpc("apply_plan_proposal", { p_proposal: id })).error).not.toBeNull();
     // No direct writes for clients.
     expect((await c.org.from("plan_proposals").update({ status: "applied" }).eq("id", id)).error ?? { ok: 1 }).toBeTruthy();
     expect((await c.org.from("plan_proposals").select("status").eq("id", id).single()).data?.status).toBe("proposed");
@@ -106,7 +106,7 @@ describe("access", () => {
     const anon = visitor();
     expect((await save(anon, c.tripId, [plansFor()[0]])).error).not.toBeNull();
     expect((await anon.rpc("dismiss_plan_proposal", { p_proposal: id })).error).not.toBeNull();
-    expect((await anon.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false })).error).not.toBeNull();
+    expect((await anon.rpc("apply_plan_proposal", { p_proposal: id })).error).not.toBeNull();
   });
 });
 
@@ -164,16 +164,48 @@ describe("save_plan_proposals validation", () => {
     expect(friendly.error?.message).toContain("that plan is not valid");
   });
 
-  it("caps a trip at 12 proposed or applied plans; dismissed ones do not count", async () => {
+  it("caps rows per member at 12 whatever their status, so save-dismiss-save cannot grow forever", async () => {
     const c = await setup();
     const plans = plansFor();
-    for (let i = 0; i < 4; i++) expect((await save(c.org, c.tripId, plans)).error).toBeNull();
-    const over = await save(c.org, c.tripId, [plans[0]]);
-    expect(over.error?.message).toContain("most plans it can hold");
-    const { data } = await c.org.from("plan_proposals").select("id").eq("trip_id", c.tripId).limit(1);
-    expect((await c.org.rpc("dismiss_plan_proposal", { p_proposal: data![0].id })).error).toBeNull();
-    expect((await save(c.org, c.tripId, [plans[0]])).error).toBeNull();
-    expect((await save(c.org, c.tripId, [plans[0]])).error).not.toBeNull();
+    for (let i = 0; i < 4; i++) expect((await save(c.friend, c.tripId, plans)).error).toBeNull(); // 12 rows
+    const over = await save(c.friend, c.tripId, [plans[0]]);
+    expect(over.error?.message).toContain("saved the most plans you can");
+    // Dismissing frees nothing: the row stays so the cap holds.
+    const { data } = await c.friend.from("plan_proposals").select("id").eq("trip_id", c.tripId);
+    expect(data).toHaveLength(12);
+    for (const row of data!.slice(0, 3)) expect((await c.friend.rpc("dismiss_plan_proposal", { p_proposal: row.id })).error).toBeNull();
+    expect((await save(c.friend, c.tripId, [plans[0]])).error?.message).toContain("saved the most plans you can");
+    expect((await c.friend.from("plan_proposals").select("id").eq("trip_id", c.tripId)).data).toHaveLength(12);
+  });
+
+  it("caps the trip at 30 rows in total, and one member cannot use up everyone else's share", async () => {
+    const c = await setup();
+    const plans = plansFor();
+    // Three members fill 12 + 12 + 6 = 30 rows (the organizer stops at 6).
+    for (let i = 0; i < 4; i++) expect((await save(c.friend, c.tripId, plans)).error).toBeNull();
+    for (let i = 0; i < 4; i++) expect((await save(c.third, c.tripId, plans)).error).toBeNull();
+    expect((await save(c.friend, c.tripId, [plans[0]])).error?.message).toContain("saved the most plans you can");
+    // Friend and third together hold 24; the organizer still has room for 6 of their own.
+    expect((await save(c.org, c.tripId, plans)).error).toBeNull();
+    expect((await save(c.org, c.tripId, plans)).error).toBeNull();
+    expect((await c.org.from("plan_proposals").select("id").eq("trip_id", c.tripId)).data).toHaveLength(30);
+    const full = await save(c.org, c.tripId, [plans[0]]);
+    expect(full.error?.message).toContain("most plans it can hold (30)");
+    // A fourth member is now blocked by the trip total even though they have saved nothing.
+    const fourth = await guest();
+    expect((await fourth.rpc("join_trip", { p_code: c.inviteCode, p_display_name: "Zed" })).error).toBeNull();
+    expect((await save(fourth, c.tripId, [plans[0]])).error?.message).toContain("most plans it can hold (30)");
+  });
+
+  it("clears a dismissed plan's payload but keeps the row", async () => {
+    const c = await setup();
+    const id = await saveOne(c);
+    expect((await c.org.rpc("dismiss_plan_proposal", { p_proposal: id })).error).toBeNull();
+    const { data } = await c.org.from("plan_proposals").select("status, payload, title, total_minor").eq("id", id).single();
+    expect(data!.status).toBe("dismissed");
+    expect(data!.payload).toEqual({});
+    expect(data!.title.length).toBeGreaterThan(0);
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id })).error?.message).toContain("already been applied or dismissed");
   });
 
   it("refuses on a cancelled or completed trip", async () => {
@@ -229,7 +261,7 @@ describe("dismiss_plan_proposal", () => {
     const other = await saveOne(c, c.friend);
     expect((await c.org.rpc("dismiss_plan_proposal", { p_proposal: other })).error).toBeNull();
     const applied = await saveOne(c);
-    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: applied, p_set_budget: false })).error).toBeNull();
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: applied })).error).toBeNull();
     expect((await c.org.rpc("dismiss_plan_proposal", { p_proposal: applied })).error).not.toBeNull();
     expect((await c.org.from("plan_proposals").select("status").eq("id", applied).single()).data?.status).toBe("applied");
   });
@@ -239,14 +271,14 @@ describe("apply_plan_proposal", () => {
   it("is organizer only, and only while proposed", async () => {
     const c = await setup({ lock: true });
     const id = await saveOne(c, c.friend);
-    expect((await c.friend.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false })).error?.message).toContain("only the organizer can apply");
-    expect((await c.third.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false })).error).not.toBeNull();
-    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false })).error).toBeNull();
-    const again = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false });
+    expect((await c.friend.rpc("apply_plan_proposal", { p_proposal: id })).error?.message).toContain("only the organizer can apply");
+    expect((await c.third.rpc("apply_plan_proposal", { p_proposal: id })).error).not.toBeNull();
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id })).error).toBeNull();
+    const again = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(again.error?.message).toContain("already been applied or dismissed");
     const dismissed = await saveOne(c);
     await c.org.rpc("dismiss_plan_proposal", { p_proposal: dismissed });
-    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: dismissed, p_set_budget: false })).error?.message).toContain("already been applied or dismissed");
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: dismissed })).error?.message).toContain("already been applied or dismissed");
     // Applying twice added the rows once.
     const { data } = await c.org.from("budget_items").select("id").eq("trip_id", c.tripId).eq("source", "planner");
     expect(data!.length).toBeGreaterThan(0);
@@ -257,7 +289,7 @@ describe("apply_plan_proposal", () => {
     const c = await setup({ lock: true });
     expect((await c.org.rpc("set_trip_currency", { p_trip: c.tripId, p_currency: "EUR" })).error).toBeNull();
     const id = await saveOne(c);
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: true });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: 400000, p_budget_mode: "total" });
     expect(r.error?.message).toContain("priced in US dollars");
     expect((await c.org.from("budget_items").select("id").eq("trip_id", c.tripId)).data).toEqual([]);
     expect((await c.org.from("plan_proposals").select("status").eq("id", id).single()).data?.status).toBe("proposed");
@@ -267,7 +299,7 @@ describe("apply_plan_proposal", () => {
     const c = await setup({ lock: true });
     const plan = plansFor()[1];
     const id = await saveOne(c, c.friend, plan);
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: true });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: 400000, p_budget_mode: "total" });
     expect(r.error).toBeNull();
     const nonZero = Object.entries(plan.budgetBreakdown).filter(([, v]) => v > 0);
     expect(r.data.budget_items_added).toBe(nonZero.length);
@@ -289,18 +321,67 @@ describe("apply_plan_proposal", () => {
     expect(r.data.budget_set).toBe(true);
   });
 
+  it("never lets a planted preference decide the budget", async () => {
+    const c = await setup({ lock: true });
+    // A member plants a huge budget as the saved answers before the organizer saves anything.
+    expect((await save(c.friend, c.tripId, [plansFor()[0]], { ...prefs, budgetMinor: 999999999, budgetMode: "per_person" })).error).toBeNull();
+    const id = await saveOne(c);
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id })).error).toBeNull();
+    expect((await c.org.from("trips").select("budget_minor").eq("id", c.tripId).single()).data?.budget_minor).toBeNull();
+    const d = await setup({ lock: true });
+    expect((await save(d.friend, d.tripId, [plansFor()[0]], { ...prefs, budgetMinor: 999999999, budgetMode: "per_person" })).error).toBeNull();
+    const id2 = await saveOne(d);
+    // Even the old-style "set the budget" intent has no effect without an explicit amount.
+    expect((await d.org.rpc("apply_plan_proposal", { p_proposal: id2, p_budget_minor: null, p_budget_mode: "total" })).error).toBeNull();
+    expect((await d.org.from("trips").select("budget_minor").eq("id", d.tripId).single()).data?.budget_minor).toBeNull();
+  });
+
+  it("sets the budget only from an explicit amount, and only when the trip has none", async () => {
+    const c = await setup({ lock: true });
+    const id = await saveOne(c);
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: 123400, p_budget_mode: "per_person" });
+    expect(r.error).toBeNull();
+    expect(r.data.budget_set).toBe(true);
+    const { data } = await c.org.from("trips").select("budget_minor, budget_mode").eq("id", c.tripId).single();
+    expect(Number(data!.budget_minor)).toBe(123400);
+    expect(data!.budget_mode).toBe("per_person");
+    // A second plan with another amount does not overwrite it.
+    const id2 = await saveOne(c);
+    const r2 = await c.org.rpc("apply_plan_proposal", { p_proposal: id2, p_budget_minor: 55500, p_budget_mode: "total" });
+    expect(r2.error).toBeNull();
+    expect(r2.data.budget_set).toBe(false);
+    expect(Number((await c.org.from("trips").select("budget_minor").eq("id", c.tripId).single()).data?.budget_minor)).toBe(123400);
+  });
+
+  it("rejects an invalid explicit amount or mode, applying nothing", async () => {
+    const c = await setup({ lock: true });
+    const id = await saveOne(c);
+    const before = await snapshot(c);
+    const bad: [number | null, string | null][] = [[0, "total"], [-5, "total"], [1e12 + 1, "total"], [100, "weekly"], [100, null]];
+    for (const [amount, mode] of bad) {
+      const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: amount, p_budget_mode: mode });
+      expect(r.error, `${amount} ${mode}`).not.toBeNull();
+    }
+    expect(await snapshot(c)).toBe(before);
+    expect((await c.org.from("plan_proposals").select("status").eq("id", id).single()).data?.status).toBe("proposed");
+    // A non-organizer cannot set a budget this way either.
+    const r = await c.friend.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: 100, p_budget_mode: "total" });
+    expect(r.error?.message).toContain("only the organizer can apply");
+    expect((await c.org.from("trips").select("budget_minor").eq("id", c.tripId).single()).data?.budget_minor).toBeNull();
+  });
+
   it("never overwrites an existing budget, and leaves it alone unless asked", async () => {
     const c = await setup({ lock: true });
     expect((await c.org.rpc("set_trip_budget", { p_trip: c.tripId, p_amount: 777700, p_mode: "per_person" })).error).toBeNull();
     const id = await saveOne(c);
-    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: true })).error).toBeNull();
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: 400000, p_budget_mode: "total" })).error).toBeNull();
     const { data } = await c.org.from("trips").select("budget_minor, budget_mode").eq("id", c.tripId).single();
     expect(Number(data!.budget_minor)).toBe(777700);
     expect(data!.budget_mode).toBe("per_person");
 
     const d = await setup({ lock: true });
     const id2 = await saveOne(d);
-    expect((await d.org.rpc("apply_plan_proposal", { p_proposal: id2, p_set_budget: false })).error).toBeNull();
+    expect((await d.org.rpc("apply_plan_proposal", { p_proposal: id2 })).error).toBeNull();
     expect((await d.org.from("trips").select("budget_minor").eq("id", d.tripId).single()).data?.budget_minor).toBeNull();
   });
 
@@ -309,7 +390,7 @@ describe("apply_plan_proposal", () => {
     const plan = plansFor()[1]; // 3 nights = 4 days = May 1 to May 4
     const id = await saveOne(c, c.org, plan);
     const candidates = plan.itinerary.filter((i) => i.kind === "activity" || i.kind === "free_time");
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(r.error).toBeNull();
     expect(r.data).toMatchObject({ itinerary_items_added: candidates.length, itinerary_items_skipped: 0 });
     const { data: rows } = await c.org.from("itinerary_items").select("day, start_time, title, note, plan_proposal_id, added_by").eq("trip_id", c.tripId).order("day").order("start_time");
@@ -331,7 +412,7 @@ describe("apply_plan_proposal", () => {
     const id = await saveOne(c, c.org, plan);
     const candidates = plan.itinerary.filter((i) => i.kind === "activity" || i.kind === "free_time");
     const inside = candidates.filter((i) => i.dayIndex <= 4).length;
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(r.error).toBeNull();
     expect(r.data.itinerary_items_added).toBe(inside);
     expect(r.data.itinerary_items_skipped).toBe(candidates.length - inside);
@@ -344,7 +425,7 @@ describe("apply_plan_proposal", () => {
     const plan = plansFor({ startDate: "2027-05-02" })[1];
     const id = await saveOne(c, c.org, plan);
     const candidates = plan.itinerary.filter((i) => i.kind === "activity" || i.kind === "free_time");
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(r.error).toBeNull();
     const outside = candidates.filter((i) => i.day! > "2027-05-04").length;
     expect(r.data.itinerary_items_skipped).toBe(outside);
@@ -357,7 +438,7 @@ describe("apply_plan_proposal", () => {
     const plan = plansFor()[1];
     const id = await saveOne(c, c.org, plan);
     const candidates = plan.itinerary.filter((i) => i.kind === "activity" || i.kind === "free_time");
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(r.error).toBeNull();
     expect(r.data).toMatchObject({ itinerary_items_added: 0, itinerary_items_skipped: candidates.length });
     expect(r.data.budget_items_added).toBeGreaterThan(0);
@@ -378,7 +459,7 @@ describe("apply_plan_proposal", () => {
     const before = await snapshot(c);
 
     const id = await saveOne(c, c.org, plan);
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(r.error).toBeNull();
     const dayTwoFree = plan.itinerary.filter((i) => i.kind === "free_time" && i.dayIndex === 2).length;
     expect(dayTwoFree).toBe(1);
@@ -408,7 +489,7 @@ describe("apply_plan_proposal", () => {
     }
     const id = await saveOne(c, c.org, plan);
     const before = await snapshot(c);
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: true });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: 400000, p_budget_mode: "total" });
     expect(r.error?.message).toContain("this day is full");
     expect(await snapshot(c)).toBe(before);
     expect((await c.org.from("budget_items").select("id").eq("trip_id", c.tripId)).data).toEqual([]);
@@ -426,7 +507,7 @@ describe("apply_plan_proposal", () => {
     const plan = plansFor()[1];
     const id = await saveOne(c, c.org, plan);
     const before = await snapshot(c);
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(r.error?.message).toContain("most planned costs you can");
     expect(await snapshot(c)).toBe(before);
   });
@@ -437,7 +518,7 @@ describe("apply_plan_proposal", () => {
     // Tamper with the stored plan as the database owner: the numbers no longer add up.
     psql(`update public.plan_proposals set payload = jsonb_set(payload, '{totalMinor}', '1'::jsonb) where id = '${id}';`);
     const before = await snapshot(c);
-    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: true });
+    const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_budget_minor: 400000, p_budget_mode: "total" });
     expect(r.error?.message).toContain("that plan is not valid");
     expect(await snapshot(c)).toBe(before);
     expect((await c.org.from("plan_proposals").select("status").eq("id", id).single()).data?.status).toBe("proposed");
@@ -447,7 +528,7 @@ describe("apply_plan_proposal", () => {
     const c = await setup({ lock: true });
     const id = await saveOne(c);
     expect((await c.org.from("trips").update({ status: "cancelled" }).eq("id", c.tripId)).error).toBeNull();
-    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id, p_set_budget: false })).error?.message).toContain("this trip is closed");
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id })).error?.message).toContain("this trip is closed");
     expect((await c.org.rpc("dismiss_plan_proposal", { p_proposal: id })).error?.message).toContain("this trip is closed");
   });
 });
@@ -472,6 +553,6 @@ describe.skipIf(!dockerAvailable)("realtime guard parity", () => {
 
   it("only lets the database functions, not clients or anon, run the internal check", () => {
     expect(psql(`select has_function_privilege('authenticated', 'public.check_plan_payload(jsonb)', 'execute'), has_function_privilege('anon', 'public.check_plan_payload(jsonb)', 'execute');`)).toBe("f|f");
-    expect(psql(`select has_function_privilege('anon', 'public.apply_plan_proposal(uuid, boolean)', 'execute'), has_function_privilege('authenticated', 'public.apply_plan_proposal(uuid, boolean)', 'execute');`)).toBe("f|t");
+    expect(psql(`select has_function_privilege('anon', 'public.apply_plan_proposal(uuid, bigint, text)', 'execute'), has_function_privilege('authenticated', 'public.apply_plan_proposal(uuid, bigint, text)', 'execute');`)).toBe("f|t");
   });
 });

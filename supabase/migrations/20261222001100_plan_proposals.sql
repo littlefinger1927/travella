@@ -8,6 +8,12 @@
 -- nothing itself. Applying a plan only ever ADDS rows (planner estimates and itinerary items); it
 -- never updates or deletes an existing budget item, expense, itinerary item or vote, and it runs in
 -- one transaction, so a failure part-way leaves nothing applied.
+--
+-- ROWS ARE CAPPED REGARDLESS OF STATUS (30 per trip, 12 per member), so save-dismiss-save cannot grow
+-- the table without bound; a dismissed proposal keeps its row (so the caps hold) but its payload is
+-- replaced with an empty object to free the storage.
+-- trip_preferences is informational only: it never drives a write. The organizer chooses any budget
+-- explicitly when applying a plan.
 
 -- 1. Planner estimates are told apart from manual ones --------------------------------------------
 alter table public.budget_items drop constraint budget_items_source_check;
@@ -125,9 +131,13 @@ begin
   for v_plan in select value from jsonb_array_elements(p_plans) loop
     perform public.check_plan_payload(v_plan);
   end loop;
-  if (select count(*) from public.plan_proposals where trip_id = p_trip and status in ('proposed', 'applied'))
+  -- Both caps count every row whatever its status, and run while the trip row is locked.
+  if (select count(*) from public.plan_proposals where trip_id = p_trip) + jsonb_array_length(p_plans) > 30 then
+    raise exception 'the trip has the most plans it can hold (30)';
+  end if;
+  if (select count(*) from public.plan_proposals where trip_id = p_trip and created_by = v_member)
        + jsonb_array_length(p_plans) > 12 then
-    raise exception 'the trip has the most plans it can hold (12)';
+    raise exception 'you have saved the most plans you can (12)';
   end if;
 
   if p_preferences is not null and jsonb_typeof(p_preferences) is distinct from 'null' then
@@ -171,18 +181,18 @@ begin
   end if;
   perform public.require_open_trip(v_row.trip_id);
   perform 1 from public.trips where id = v_row.trip_id for update;
-  update public.plan_proposals set status = 'dismissed' where id = p_proposal and status = 'proposed';
+  -- The row stays (the caps count it) but the plan itself is dropped to free the storage.
+  update public.plan_proposals set status = 'dismissed', payload = '{}'::jsonb where id = p_proposal and status = 'proposed';
   if not found then raise exception 'only a plan that has not been applied can be dismissed'; end if;
 end $$;
 
-create function public.apply_plan_proposal(p_proposal uuid, p_set_budget boolean default false) returns json
+create function public.apply_plan_proposal(p_proposal uuid, p_budget_minor bigint default null, p_budget_mode text default null) returns json
 language plpgsql security definer set search_path = public as $$
 declare
   v_row public.plan_proposals;
   v_trip public.trips;
   v_member uuid;
   v_plan jsonb;
-  v_prefs jsonb;
   v_cat text;
   v_label text;
   v_amount bigint;
@@ -217,12 +227,17 @@ begin
   v_plan := v_row.payload;
   perform public.check_plan_payload(v_plan);
 
-  -- 1. The budget: only when the trip has none, and only if asked. Never overwritten.
-  if coalesce(p_set_budget, false) and v_trip.budget_minor is null then
-    select payload into v_prefs from public.trip_preferences where trip_id = v_row.trip_id;
-    if v_prefs is not null and (v_prefs->>'budgetMinor') ~ '^[0-9]{1,13}$' and v_prefs->>'budgetMode' in ('total', 'per_person') then
-      update public.trips set budget_minor = (v_prefs->>'budgetMinor')::bigint, budget_mode = v_prefs->>'budgetMode'
-        where id = v_row.trip_id;
+  -- 1. The budget: only when the organizer chose an exact amount and mode, and only when the trip
+  -- has none. An existing budget is never overwritten. Nothing here reads trip_preferences.
+  if p_budget_minor is not null then
+    if p_budget_minor < 1 or p_budget_minor > 1000000000000 then
+      raise exception 'the amount is out of range' using errcode = '23514';
+    end if;
+    if p_budget_mode is null or p_budget_mode not in ('total', 'per_person') then
+      raise exception 'the budget must be a total or per person' using errcode = '23514';
+    end if;
+    if v_trip.budget_minor is null then
+      update public.trips set budget_minor = p_budget_minor, budget_mode = p_budget_mode where id = v_row.trip_id;
       v_budget_set := true;
     end if;
   end if;
@@ -304,12 +319,12 @@ end $$;
 revoke execute on function
   public.save_plan_proposals(uuid, jsonb, jsonb),
   public.dismiss_plan_proposal(uuid),
-  public.apply_plan_proposal(uuid, boolean)
+  public.apply_plan_proposal(uuid, bigint, text)
 from public, anon;
 grant execute on function
   public.save_plan_proposals(uuid, jsonb, jsonb),
   public.dismiss_plan_proposal(uuid),
-  public.apply_plan_proposal(uuid, boolean)
+  public.apply_plan_proposal(uuid, bigint, text)
 to authenticated;
 
 -- 5. Live updates (RLS still applies to subscribers). trip_preferences is not published: nothing

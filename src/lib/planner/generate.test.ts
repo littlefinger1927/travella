@@ -38,6 +38,8 @@ function checkPlan(plan: TripPlan, inp: PlannerInput) {
   expect(plan.fitsBudget).toBe(plan.totalMinor <= budget);
   expect(plan.overBudgetMinor).toBe(Math.max(0, plan.totalMinor - budget));
   expect(plan.budgetUsedPercent).toBe(divRoundHalfUp(plan.totalMinor * 100, budget));
+  expect(plan.budgetMinor).toBe(inp.budgetMinor);
+  expect(plan.budgetMode).toBe(inp.budgetMode);
   expect(plan.nights).toBe(inp.nights);
   expect(plan.people).toBe(inp.people);
   expect(plan.assumptions.length).toBeGreaterThanOrEqual(6);

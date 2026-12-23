@@ -7,7 +7,9 @@ import type { ItineraryItem } from "@/lib/itinerary";
 import { loadItinerary } from "@/lib/itineraryApi";
 import { loadMoney, type MoneyData } from "@/lib/expensesApi";
 import { loadBudget, EMPTY_BUDGET, type BudgetData } from "@/lib/budgetApi";
+import { loadPlans, EMPTY_PLANS, type PlansData } from "@/lib/plannerApi";
 import { BudgetCard } from "./BudgetCard";
+import { PlansCard } from "./PlansCard";
 import { ExpensesCard } from "./ExpensesCard";
 import { ItineraryCard, type ItineraryPrefill } from "./ItineraryCard";
 import { DatesCard } from "./DatesCard";
@@ -28,6 +30,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
   const [items, setItems] = useState<ItineraryItem[]>([]);
   const [money, setMoney] = useState<MoneyData>({ expenses: [], settlements: [] });
   const [budget, setBudget] = useState<BudgetData>(EMPTY_BUDGET);
+  const [plans, setPlans] = useState<PlansData>(EMPTY_PLANS);
   const [prefill, setPrefill] = useState<ItineraryPrefill | null>(null);
   const [failed, setFailed] = useState(false);
   const tripId = trip.id;
@@ -38,6 +41,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
   const itemIdsRef = useRef<ReadonlySet<string>>(new Set());
   const moneyIdsRef = useRef<ReadonlySet<string>>(new Set());
   const budgetIdsRef = useRef<ReadonlySet<string>>(new Set());
+  const planIdsRef = useRef<ReadonlySet<string>>(new Set());
 
   // Only the most recent request may update the screen; older responses are dropped.
   const requestCounter = useRef(0);
@@ -60,11 +64,12 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
     const id = ++requestCounter.current;
     const request = (async () => {
       try {
-        const [next, nextItems, nextMoney, nextBudget] = await Promise.all([
+        const [next, nextItems, nextMoney, nextBudget, nextPlans] = await Promise.all([
           loadDecideData(tripId),
           itineraryOpenRef.current ? loadItinerary(tripId) : Promise.resolve([] as ItineraryItem[]),
           loadMoney(tripId),
           loadBudget(tripId, meId),
+          loadPlans(tripId),
         ]);
         if (!mounted.current || id !== requestCounter.current) return;
         dataRef.current = next;
@@ -74,7 +79,9 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
         setData(next);
         setItems(nextItems);
         setMoney(nextMoney);
+        planIdsRef.current = new Set(nextPlans.proposals.map((p) => p.id));
         setBudget(nextBudget);
+        setPlans(nextPlans);
         setFailed(false);
       } catch (err) {
         if (!mounted.current || id !== requestCounter.current) return;
@@ -95,7 +102,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
   useTripRealtime(tripId, {
     onTripChanged,
     onDataChanged: reload,
-    knowsRow: (id) => (dataRef.current?.rowIds.has(id) ?? false) || itemIdsRef.current.has(id) || moneyIdsRef.current.has(id) || budgetIdsRef.current.has(id),
+    knowsRow: (id) => (dataRef.current?.rowIds.has(id) ?? false) || itemIdsRef.current.has(id) || moneyIdsRef.current.has(id) || budgetIdsRef.current.has(id) || planIdsRef.current.has(id),
   });
 
   if (failed && !data) {
@@ -165,6 +172,15 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
         isOrganizer={isOrganizer}
         budget={budget}
         money={money}
+        onChanged={reload}
+        onTripChanged={onTripChanged}
+      />
+      <PlansCard
+        trip={trip}
+        members={members}
+        me={me}
+        isOrganizer={isOrganizer}
+        plans={plans}
         onChanged={reload}
         onTripChanged={onTripChanged}
       />

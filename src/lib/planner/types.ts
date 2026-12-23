@@ -151,6 +151,9 @@ export type TripPlan = {
   currency: "USD";
   totalMinor: number;
   perPersonMinor: number;
+  /** The budget as the person entered it (before conversion), so an organizer can reuse it. */
+  budgetMinor: number;
+  budgetMode: BudgetMode;
   budgetTotalMinor: number;
   budgetBreakdown: Breakdown;
   fitsBudget: boolean;
