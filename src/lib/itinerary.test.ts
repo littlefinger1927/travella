@@ -21,6 +21,9 @@ function item(over: Partial<ItineraryItem> & { id: string }): ItineraryItem {
     url: null,
     added_by: "m",
     created_at: "2027-01-01T00:00:00Z",
+    plan_proposal_id: null,
+    confirmed: false,
+    activity_id: null,
     ...over,
   };
 }

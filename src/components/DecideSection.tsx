@@ -163,6 +163,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
         isOrganizer={isOrganizer}
         items={items}
         prefill={prefill}
+        plans={plans}
         onChanged={reload}
       />
       <BudgetCard

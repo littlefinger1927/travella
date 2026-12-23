@@ -1,6 +1,12 @@
 /** Turns the messages our database functions raise into short, kind sentences for the UI. */
 
 const RULES: [needle: string, text: string][] = [
+  ["unconfirm this item first", "Unconfirm this item first."],
+  ["only the organizer can change planner items", "Only the organizer can change planner items."],
+  ["planner controls are priced in us dollars", "These controls are priced in US dollars; this trip uses another currency."],
+  ["only planner items on this day that are not confirmed", "Something on this day changed since you looked, so nothing was changed. Review the day and try again."],
+  ["that change is not valid", "That change could not be applied. Please try the suggestion again."],
+  ["there is nothing to change", "There is nothing to change."],
   ["opens once the dates are locked", "The itinerary opens once the dates are locked."],
   ["outside the trip dates", "That day is outside the trip dates."],
   ["this day is full", "That day is full. Remove something or use another day."],

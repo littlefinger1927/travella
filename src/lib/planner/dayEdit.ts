@@ -101,6 +101,12 @@ function dayCost(ctx: DayContext, items: readonly { activityId: string | null }[
   return sum;
 }
 
+/** What one activity costs the whole group in cents; 0 for free time, an unknown id or a group it does not take. */
+export function costOfActivity(destinationId: string, people: number, activityId: string | null): number {
+  const a = activityId ? activitiesFor(destinationId).find((x) => x.id === activityId) : undefined;
+  return a ? activityCost(a, people) : 0;
+}
+
 /**
  * Sorts the day into what stays, what goes and what is new. An "after" item that carries the id of a
  * "before" item stays; a before item missing from "after" is removed; anything else is added.

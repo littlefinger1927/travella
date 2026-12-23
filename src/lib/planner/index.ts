@@ -10,6 +10,7 @@ export { parsePlan, itemDayFor } from "./planGuard";
 export { redactPlanForSharing, NEUTRAL_FILTER_LINE } from "./redact";
 export {
   FREE_TIME_ACTIVITY_ID,
+  costOfActivity,
   NOTHING_TO_CHANGE,
   diffDay,
   makeDayCheaper,

@@ -3,6 +3,7 @@ import { buildItinerary } from "./itineraryBuilder";
 import { isActivityEligible } from "./cost";
 import {
   FREE_TIME_ACTIVITY_ID,
+  costOfActivity,
   diffDay,
   makeDayCheaper,
   moreFreeTime,
@@ -410,5 +411,16 @@ describe("cost arithmetic", () => {
     expect(added.costMinor).toBe(cost(added.activityId, 3));
     expect(ch.deltaMinor).toBe(added.costMinor - 65000);
     expect(ch.activitiesCostAfterMinor).toBe(added.costMinor);
+  });
+});
+
+describe("costOfActivity", () => {
+  it("prices per person items by the group, per group items once, and anything unknown or not allowed at nothing", () => {
+    expect(costOfActivity("lisbon", 4, "lisbon-tile-museum")).toBe(4000);
+    expect(costOfActivity("bali", 3, "bali-waterfalls-driver")).toBe(65000);
+    expect(costOfActivity("bali", 6, "bali-waterfalls-driver")).toBe(0);
+    expect(costOfActivity("lisbon", 4, FREE_TIME_ACTIVITY_ID)).toBe(0);
+    expect(costOfActivity("lisbon", 4, "bali-temple-guide")).toBe(0);
+    expect(costOfActivity("lisbon", 4, null)).toBe(0);
   });
 });
