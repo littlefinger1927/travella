@@ -244,10 +244,14 @@
     },
 
     // Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
+    // Captcha is deliberately OFF locally. With it enabled the CLI still starts when the secret env var
+    // is unset, but the local auth server then rejects every guest sign-in ("no captcha_token found"),
+    // which breaks local dev, the RLS tests and the e2e suite. On hosted Supabase, turn it on under
+    // Auth > Attack Protection instead (see docs/DEPLOY-NOTES.md). To test it locally, uncomment:
     // "captcha": {
     //   "enabled": true,
-    //   "provider": "hcaptcha",
-    //   "secret": ""
+    //   "provider": "turnstile",
+    //   "secret": "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
     // },
 
     "email": {

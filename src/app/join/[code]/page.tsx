@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ensureGuestSession } from "@/lib/session";
+import { CaptchaError } from "@/lib/captcha";
 
 type Preview = {
   name: string;
@@ -68,9 +69,11 @@ function JoinPage() {
       const message =
         err && typeof err === "object" && "message" in err && typeof err.message === "string" ? err.message : "";
       setError(
-        message.includes("invalid invite code")
-          ? "This invite link is not valid any more. Ask the organizer for a new one."
-          : "We couldn't add you to the trip. Check your connection and try again.",
+        err instanceof CaptchaError
+          ? err.message
+          : message.includes("invalid invite code")
+            ? "This invite link is not valid any more. Ask the organizer for a new one."
+            : "We couldn't add you to the trip. Check your connection and try again.",
       );
       setBusy(false);
     }
