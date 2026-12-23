@@ -66,3 +66,17 @@ describe("redactPlanForSharing", () => {
     expect(redactPlanForSharing(plan, true)).toEqual(plan);
   });
 });
+
+describe("redaction leaves nothing derived from the sensitive answers", () => {
+  it("serialized plans contain none of the sensitive words, for every option at once and one by one", () => {
+    const words = /vegetarian|vegan|halal|kosher|gluten|allerg|step-free|walking|visual|hearing|wheelchair/i;
+    const inputs: [Dietary[], Accessibility[]][] = [[DIETARY, ACCESS], ...DIETARY.map((d): [Dietary[], Accessibility[]] => [[d], []]), ...ACCESS.map((a): [Dietary[], Accessibility[]] => [[], [a]])];
+    for (const dest of ["bali", "lisbon", "tokyo", "cape-town"]) {
+      for (const [dietary, accessibility] of inputs) {
+        for (const plan of generatePlans({ ...baseInput, destinationMode: "known", destinationId: dest, interests: [], nights: 5, dietary, accessibility }).plans) {
+          expect(JSON.stringify(redactPlanForSharing(plan, false)), `${dest} ${dietary} ${accessibility}`).not.toMatch(words);
+        }
+      }
+    }
+  });
+});

@@ -116,8 +116,11 @@ function makePlan(input: PlannerInput, dest: Destination, style: Style, pacing: 
   }
   if (variant === "lean") notes.push("Lean: one style step down and a lighter schedule, with more free time.");
   if (variant === "comfortable") notes.push("Comfortable: one style step up, and an activity on the last morning if one is free.");
-  const { departureCity: _city, ...forId } = input;
+  // The id must not depend on anything sensitive: dietary and access answers and the city are left out.
+  const { departureCity: _city, dietary: _diet, accessibility: _access, ...forId } = input;
   void _city;
+  void _diet;
+  void _access;
   return {
     id: `plan-${hash(JSON.stringify([forId, dest.id, variant]))}`,
     title: variant ? `${dest.name}: ${VARIANT_LABEL[variant]}` : `${dest.name}, ${plural(input.nights, "night", "nights")}`,

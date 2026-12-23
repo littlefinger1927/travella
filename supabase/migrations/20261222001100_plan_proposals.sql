@@ -9,6 +9,7 @@
 -- never updates or deletes an existing budget item, expense, itinerary item or vote, and it runs in
 -- one transaction, so a failure part-way leaves nothing applied.
 --
+-- The client's plan id (a hash of the answers) is never stored: the row's own uuid identifies a plan.
 -- WHAT IS STORED IS REBUILT, NEVER THE RAW CLIENT JSON: build_plan_payload validates every field the
 -- screen reads and returns a new whitelisted object (unknown keys are dropped).
 -- QUOTAS: 30 proposed/applied plans per trip, of which 6 are reserved for the organizer (members stop
@@ -196,7 +197,6 @@ begin
     ));
   end loop;
   v_out := jsonb_build_object(
-    'id', public.plan_text(p, 'id', 1, 64),
     'title', public.plan_text(p, 'title', 1, 120),
     'destination', public.plan_text(p, 'destination', 1, 120),
     'destinationId', public.plan_text(p, 'destinationId', 1, 40),

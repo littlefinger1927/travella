@@ -298,3 +298,13 @@ describe("property check over many random inputs", () => {
     }
   });
 });
+
+describe("plan id", () => {
+  it("does not depend on dietary or access answers or the city, so it cannot confirm a guessed need", () => {
+    const base = { ...baseInput, destinationMode: "known" as const, destinationId: "lisbon" };
+    const a = generatePlans({ ...base, dietary: [], accessibility: [] }).plans.map((p) => p.id);
+    const b = generatePlans({ ...base, dietary: ["halal", "allergies"], accessibility: ["step_free", "hearing"], departureCity: "Elsewhere" }).plans.map((p) => p.id);
+    expect(b).toEqual(a);
+    expect(generatePlans({ ...base, nights: 5 }).plans.map((p) => p.id)).not.toEqual(a);
+  });
+});

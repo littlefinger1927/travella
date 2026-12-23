@@ -244,7 +244,7 @@ export function PlannerForm({ form, setForm, step, errors, onBack, onNext, onSub
             <p className="note">
               These answers shape your plans. If you start a trip, any reminders we add (for example &quot;look for vegetarian options&quot;) are saved in the plan, which everyone in the trip can see.
             </p>
-            <p className="text-sm text-ink-soft">We use them to filter sample activities and add reminders. Always check each place yourself.</p>
+            <p className="text-sm text-ink-soft">We use them to filter sample activities and add reminders. Always check each place yourself. Activity choices can reflect your answers even when reminders are left out.</p>
             <Group legend="Dietary needs">
               {DIETARY_OPTIONS.map(([id, label]) => (
                 <label key={id} className={tick}>

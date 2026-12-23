@@ -280,12 +280,14 @@ describe("rebuilt, whitelisted storage", () => {
     expect(data!.title).toBe("Lisbon: Balanced");
     expect(data!.payload.title).toBe("Lisbon: Balanced");
     expect(Object.keys(data!.payload).sort()).toEqual(
-      ["assumptions", "budgetBreakdown", "budgetMinor", "budgetMode", "budgetTotalMinor", "budgetUsedPercent", "currency", "destination", "destinationId", "fitsBudget", "id", "itinerary", "nights", "notes", "overBudgetMinor", "people", "perPersonMinor", "priceConfidence", "startDate", "style", "summary", "title", "totalMinor", "variant"].sort(),
+      ["assumptions", "budgetBreakdown", "budgetMinor", "budgetMode", "budgetTotalMinor", "budgetUsedPercent", "currency", "destination", "destinationId", "fitsBudget", "itinerary", "nights", "notes", "overBudgetMinor", "people", "perPersonMinor", "priceConfidence", "startDate", "style", "summary", "title", "totalMinor", "variant"].sort(),
     );
     for (const item of data!.payload.itinerary) {
       expect(Object.keys(item).sort()).toEqual(["activityId", "day", "dayIndex", "kind", "note", "priceMinor", "pricingUnit", "startTime", "title"]);
     }
+    expect(data!.payload.id).toBeUndefined();
     const text = JSON.stringify(data!.payload);
+    expect(text).not.toContain(good.id);
     expect(text).not.toContain("evil");
     expect(text).not.toContain("example.com");
     expect(text).not.toContain("padding");

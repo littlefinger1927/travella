@@ -48,10 +48,10 @@ function strings(raw: unknown, maxItems: number, maxLen: number): string[] | nul
 }
 
 /** The plan, or null when the payload is empty, malformed or not what this screen can show. */
-export function parsePlan(raw: unknown): TripPlan | null {
+export function parsePlan(raw: unknown, id = ""): TripPlan | null {
   try {
     if (!isObj(raw)) return null;
-    if (!isStr(raw.id, 1, 64) || !isStr(raw.title, 1, 120) || !isStr(raw.destination, 1, 120) || !isStr(raw.destinationId, 1, 40)) return null;
+    if (!isStr(raw.title, 1, 120) || !isStr(raw.destination, 1, 120) || !isStr(raw.destinationId, 1, 40)) return null;
     if (!isStr(raw.summary, 1, 500)) return null;
     if (typeof raw.style !== "string" || !STYLE_VALUES.includes(raw.style)) return null;
     if (raw.variant !== null && (typeof raw.variant !== "string" || !VARIANTS.includes(raw.variant))) return null;
@@ -81,7 +81,7 @@ export function parsePlan(raw: unknown): TripPlan | null {
     const notes = strings(raw.notes, 20, 300);
     if (!assumptions || !notes) return null;
     return {
-      id: raw.id,
+      id,
       title: raw.title,
       destination: raw.destination,
       destinationId: raw.destinationId,

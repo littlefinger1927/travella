@@ -47,7 +47,7 @@ export async function loadPlans(tripId: string): Promise<PlansData> {
   return {
     proposals: (proposals.data ?? []).map((row) => {
       const { payload, ...rest } = row;
-      return { ...rest, total_minor: Number(row.total_minor), plan: row.status === "dismissed" ? null : parsePlan(payload) } as PlanProposalRow;
+      return { ...rest, total_minor: Number(row.total_minor), plan: row.status === "dismissed" ? null : parsePlan(payload, row.id) } as PlanProposalRow;
     }),
     hasPreferences: !!prefs.data,
   };
