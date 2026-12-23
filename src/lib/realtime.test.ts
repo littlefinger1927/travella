@@ -19,6 +19,7 @@ describe("tripFilters", () => {
       "date_availability",
       "date_option_votes",
       "proposal_votes",
+      "itinerary_items",
     ]) {
       expect(filters.find((f) => f.table === t)?.filter, t).toBe(`trip_id=eq.${trip}`);
     }
@@ -28,7 +29,7 @@ describe("tripFilters", () => {
     expect(filters.filter((f) => f.tripLevel).map((f) => f.table).sort()).toEqual(["members", "trips"]);
   });
 
-  it("covers the same poll tables for deletes", () => {
+  it("covers the same data tables for deletes", () => {
     const polls = filters.filter((f) => !f.tripLevel).map((f) => f.table).sort();
     expect([...DELETE_TABLES].sort()).toEqual(polls);
   });

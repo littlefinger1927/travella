@@ -1,6 +1,14 @@
 /** Turns the messages our database functions raise into short, kind sentences for the UI. */
 
 const RULES: [needle: string, text: string][] = [
+  ["opens once the dates are locked", "The itinerary opens once the dates are locked."],
+  ["outside the trip dates", "That day is outside the trip dates."],
+  ["this day is full", "That day is full. Remove something or use another day."],
+  ["the itinerary is full", "The itinerary is full. Remove something first."],
+  ["most itinerary items you can", "You've added as many itinerary items as you can. Remove one first."],
+  ["only the organizer or the person who added it can change", "Only the organizer or the person who added it can change this."],
+  ["a title is required", "Give it a title."],
+  ["must be a web address", "Links must start with http:// or https://."],
   ["this trip is closed", "This trip is closed, so it can't be changed."],
   ["you can add up to", "You've added as many date options as you can. Remove one first."],
   ["too many date options", "This trip already has the most date options it can hold. Remove one first."],
