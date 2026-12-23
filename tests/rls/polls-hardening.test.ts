@@ -124,7 +124,7 @@ describe.skipIf(!dockerAvailable)("opaque primary keys and trip_id columns", () 
     expect(indexes.split("\n")).toEqual(["date_availability", "date_option_votes", "proposal_votes"]);
   });
 
-  it("still publishes every poll table to realtime exactly once", () => {
+  it("still publishes every table to realtime exactly once", () => {
     const out = psql(`
       select tablename from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' order by 1;
@@ -134,6 +134,7 @@ describe.skipIf(!dockerAvailable)("opaque primary keys and trip_id columns", () 
       "date_option_votes",
       "date_options",
       "date_polls",
+      "itinerary_items",
       "members",
       "proposal_votes",
       "proposals",
