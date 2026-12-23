@@ -3,6 +3,7 @@ import {
   MAX_AMOUNT_MINOR,
   computeBalances,
   currencyDigits,
+  formatAmountInput,
   formatMoney,
   parseAmount,
   settleUp,
@@ -206,6 +207,17 @@ describe("currency formatting", () => {
     expect(formatMoney(5, "USD")).toBe("$0.05");
     expect(formatMoney(1500, "JPY")).toBe("¥1,500");
     expect(formatMoney(-250, "USD")).toBe("-$2.50");
+  });
+
+  it("formats editable amounts without grouping or symbols", () => {
+    expect(formatAmountInput(4500, "USD")).toBe("45.00");
+    expect(formatAmountInput(5, "USD")).toBe("0.05");
+    expect(formatAmountInput(123456, "USD")).toBe("1234.56");
+    expect(formatAmountInput(1500, "JPY")).toBe("1500");
+    for (const minor of [1, 99, 100, 123450, 100000000]) {
+      expect(parseAmount(formatAmountInput(minor, "USD"), "USD")).toBe(minor);
+      expect(parseAmount(formatAmountInput(minor, "JPY"), "JPY")).toBe(minor);
+    }
   });
 
   it("round-trips through parseAmount", () => {

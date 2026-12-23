@@ -118,3 +118,13 @@ export function formatMoney(minor: number, currency: string): string {
     return `${value.toFixed(digits)} ${currency}`;
   }
 }
+
+/** Minor units as plain editable text for an input: "45.00", "1500" for JPY. No grouping, no symbol. */
+export function formatAmountInput(minor: number, currency: string): string {
+  const digits = currencyDigits(currency);
+  if (digits === 0) return String(minor);
+  const unit = 10 ** digits;
+  const whole = Math.floor(minor / unit);
+  const fraction = String(minor - whole * unit).padStart(digits, "0");
+  return `${whole}.${fraction}`;
+}

@@ -17,6 +17,7 @@ type Trip = {
   organizer_id: string;
   group_size: number | null;
   status: "planning" | "locked" | "completed" | "cancelled";
+  currency: string;
 };
 type Member = { id: string; user_id: string; display_name: string; role: "organizer" | "member" };
 
@@ -95,7 +96,9 @@ function TripHome() {
           .from("members")
           .select("id, user_id, display_name, role")
           .eq("trip_id", id)
-          .order("created_at");
+          // Same order as the split rule (created_at, then id) so shares match the database.
+          .order("created_at")
+          .order("id");
         if (membersError) throw membersError;
         if (!active) return;
         setTrip(t as Trip);
