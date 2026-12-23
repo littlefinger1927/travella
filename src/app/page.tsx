@@ -31,9 +31,12 @@ export default function Home() {
           <p className="mt-6 max-w-[30rem] text-lg text-ink-soft">
             Everyone marks free days and votes. You lock the plan.
           </p>
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/trips/new" className="btn btn-primary px-7 text-lg" style={{ minHeight: "3.25rem" }}>
               Start a trip
+            </Link>
+            <Link href="/plan" className="btn btn-quiet px-7 text-lg" style={{ minHeight: "3.25rem" }}>
+              Plan a trip with ideas
             </Link>
           </div>
         </div>
