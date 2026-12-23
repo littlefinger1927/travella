@@ -134,10 +134,12 @@ describe.skipIf(!dockerAvailable)("opaque primary keys and trip_id columns", () 
       "date_option_votes",
       "date_options",
       "date_polls",
+      "expenses",
       "itinerary_items",
       "members",
       "proposal_votes",
       "proposals",
+      "settlements",
       "trips",
     ]);
   });
