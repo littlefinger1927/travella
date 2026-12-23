@@ -3,6 +3,8 @@ export type TripSummary = {
   status: "planning" | "locked" | "completed" | "cancelled";
   start_date: string | null;
   end_date: string | null;
+  /** ISO 4217 code, one per trip. */
+  currency: string;
 };
 
 export type TripMember = {
