@@ -29,7 +29,7 @@ export function Avatar({ name, index, size = 32, ring = false, decorative = fals
         color: muted ? "var(--ink-soft)" : c.fg,
         border: muted ? "1.5px dashed var(--line-strong)" : undefined,
         fontSize: Math.round(size * 0.46),
-        boxShadow: ring ? "0 0 0 2px var(--mist)" : undefined,
+        boxShadow: ring ? "0 0 0 2px var(--ring, var(--mist))" : undefined,
       }}
     >
       {initialOf(name)}
@@ -64,7 +64,7 @@ export function AvatarStack({ people, size = 36, max = 6 }: StackProps) {
       {extra > 0 && (
         <span
           className="display inline-flex items-center justify-center rounded-full bg-ink text-xs text-white"
-          style={{ width: size, height: size, marginLeft: -size * 0.28, boxShadow: "0 0 0 2px var(--mist)" }}
+          style={{ width: size, height: size, marginLeft: -size * 0.28, boxShadow: "0 0 0 2px var(--ring, var(--mist))" }}
         >
           +{extra}
         </span>

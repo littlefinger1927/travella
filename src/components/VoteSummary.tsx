@@ -4,7 +4,7 @@ import type { TripMember } from "./types";
 
 const ORDER: Vote[] = ["up", "maybe", "down"];
 const LABEL: Record<Vote, string> = { up: "Up", maybe: "Maybe", down: "Down" };
-const BAR: Record<Vote, string> = { up: "var(--cobalt)", maybe: "#9AA3B8", down: "var(--chili)" };
+const BAR: Record<Vote, string> = { up: "var(--cobalt)", maybe: "repeating-linear-gradient(135deg, #7d869c 0 4px, #c3c9d6 4px 8px)", down: "var(--chili)" };
 
 /**
  * One compact read of where a decision stands: a proportional bar, the exact counts as text,
