@@ -454,15 +454,15 @@ describe.skipIf(!dockerAvailable)("catalog", () => {
 
   it("lets only authenticated execute the client functions and no one the helpers", () => {
     const fns = [
-      "add_expense(uuid,text,bigint,uuid,uuid[],date)",
-      "update_expense(uuid,text,bigint,uuid,uuid[],date)",
+      "add_expense(uuid,text,bigint,uuid,uuid[],date,text)",
+      "update_expense(uuid,text,bigint,uuid,uuid[],date,text)",
       "delete_expense(uuid)",
       "add_settlement(uuid,uuid,uuid,bigint)",
       "delete_settlement(uuid)",
       "set_trip_currency(uuid,text)",
       "split_equal(bigint,uuid[])",
     ];
-    const helpers = ["clean_expense_people(uuid,uuid,uuid[])", "check_expense_fields(text,bigint,date)"];
+    const helpers = ["clean_expense_people(uuid,uuid,uuid[])", "check_expense_fields(text,bigint,date)", "check_expense_category(text)"];
     const q = (role: string, f: string) => `has_function_privilege('${role}', 'public.${f}', 'execute')`;
     const out = psql(`select ${[
       ...fns.map((f) => q("anon", f)),

@@ -669,3 +669,33 @@ describe.skipIf(!dockerAvailable)("realtime guard parity", () => {
     `)).toBe("0");
   });
 });
+
+describe.skipIf(!dockerAvailable)("function privileges", () => {
+  it("lets only authenticated execute the client functions and no one the helpers", () => {
+    const fns = [
+      "set_trip_budget(uuid,bigint,text)",
+      "add_budget_item(uuid,text,text,bigint,text,uuid)",
+      "update_budget_item(uuid,text,text,bigint,text,uuid)",
+      "delete_budget_item(uuid)",
+      "settle_budget_item(uuid,uuid)",
+      "unsettle_budget_item(uuid)",
+      "set_my_spend_limit(uuid,bigint,boolean)",
+      "clear_my_spend_limit(uuid)",
+      "budget_guidance(uuid)",
+    ];
+    const helpers = ["check_budget_item_fields(text,text,bigint,text)", "check_budget_item_member(uuid,uuid)"];
+    const q = (role: string, f: string) => `has_function_privilege('${role}', 'public.${f}', 'execute')`;
+    const out = psql(`select ${[
+      ...fns.map((f) => q("anon", f)),
+      ...fns.map((f) => q("authenticated", f)),
+      ...helpers.map((f) => q("anon", f)),
+      ...helpers.map((f) => q("authenticated", f)),
+    ].join(", ")};`);
+    const expected = [...fns.map(() => "f"), ...fns.map(() => "t"), ...helpers.map(() => "f"), ...helpers.map(() => "f")].join("|");
+    expect(out).toBe(expected);
+  });
+
+  it("has exactly one add_expense and one update_expense (no ambiguous old overloads)", () => {
+    expect(psql(`select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('add_expense', 'update_expense');`)).toBe("2");
+  });
+});
