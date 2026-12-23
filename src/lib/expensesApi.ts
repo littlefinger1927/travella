@@ -6,6 +6,7 @@ export type Expense = ExpenseLike & {
   trip_id: string;
   title: string;
   spent_on: string;
+  category: string;
   created_by: string;
   created_at: string;
 };
@@ -23,7 +24,7 @@ export async function loadMoney(tripId: string): Promise<MoneyData> {
   const [ex, st] = await Promise.all([
     supabase
       .from("expenses")
-      .select("id, trip_id, title, amount_minor, paid_by, participants, spent_on, created_by, created_at")
+      .select("id, trip_id, title, amount_minor, paid_by, participants, spent_on, category, created_by, created_at")
       .eq("trip_id", tripId)
       .order("spent_on", { ascending: false })
       .order("created_at", { ascending: false }),
@@ -54,6 +55,7 @@ export type ExpenseInput = {
   participants: string[];
   /** ISO day. */
   spentOn: string;
+  category: string;
 };
 
 export const addExpense = (trip: string, e: ExpenseInput) =>
@@ -64,6 +66,7 @@ export const addExpense = (trip: string, e: ExpenseInput) =>
     p_paid_by: e.paidBy,
     p_participants: e.participants,
     p_spent_on: e.spentOn,
+    p_category: e.category,
   });
 
 export const updateExpense = (expense: string, e: ExpenseInput) =>
@@ -74,6 +77,7 @@ export const updateExpense = (expense: string, e: ExpenseInput) =>
     p_paid_by: e.paidBy,
     p_participants: e.participants,
     p_spent_on: e.spentOn,
+    p_category: e.category,
   });
 
 export const deleteExpense = (expense: string) => call("delete_expense", { p_expense: expense });

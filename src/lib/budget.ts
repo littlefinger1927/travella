@@ -219,3 +219,8 @@ export function barSegments(d: Dashboard): BarSegments {
   const empty = Math.max(0, FULL - confirmed - estimated - overBp);
   return { confirmed, estimated, over: overBp, empty };
 }
+
+/** Caps mirrored from the database (minor units). */
+export const MAX_BUDGET_MINOR = 1_000_000_000_000;
+export const MAX_ITEM_MINOR = 100_000_000_000;
+export const MAX_LIMIT_MINOR = 1_000_000_000_000;

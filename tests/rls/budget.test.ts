@@ -733,13 +733,35 @@ describe("limit change rate limit", () => {
     expect((await set(c.friend, 4)).error).toBeNull();
     // The sixth change in a day is refused, whether it sets or clears.
     expect((await set(c.friend, 5)).error?.message).toContain("up to 5 times");
-    expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error?.message).toContain("up to 5 times");
     // The value from the fifth change stands.
     expect((await c.friend.from("member_spend_limits").select("comfortable_minor")).data).toEqual([{ comfortable_minor: 1004 }]);
     // Other members are unaffected, and so is another trip for the same person.
     expect((await set(c.third, 0)).error).toBeNull();
     const otherTrip = await createTrip(c.friend, "Mine", "Leo", 4);
     expect((await c.friend.rpc("set_my_spend_limit", { p_trip: otherTrip.id, p_amount: 5, p_share: false })).error).toBeNull();
+  });
+
+  it("never blocks changes that only reduce exposure, but still counts them", async () => {
+    const c = await setup();
+    const set = (amount: number, share: boolean) => c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: amount, p_share: share });
+    expect((await set(5000, true)).error).toBeNull(); // 1
+    for (let i = 2; i <= 5; i++) expect((await set(5000 + i, true)).error).toBeNull(); // 2..5, now at 5000 + 5, shared
+    // Allowance exhausted: raising exposure is refused.
+    expect((await set(7000, true)).error?.message).toContain("up to 5 times");
+    expect((await set(5005, true)).error?.message).toContain("up to 5 times");
+    // Unsharing with an unchanged amount still works (and a changed amount does not).
+    expect((await set(6000, false)).error?.message).toContain("up to 5 times");
+    expect((await set(5005, false)).error).toBeNull();
+    expect((await c.friend.from("member_spend_limits").select("comfortable_minor, share")).data).toEqual([{ comfortable_minor: 5005, share: false }]);
+    // Flipping share back on is exposure: refused.
+    expect((await set(5005, true)).error?.message).toContain("up to 5 times");
+    // Clearing always works...
+    expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error).toBeNull();
+    expect((await c.friend.from("member_spend_limits").select("*")).data).toEqual([]);
+    // ...but a clear then set cycle is refused while over the allowance.
+    expect((await set(5005, false)).error?.message).toContain("up to 5 times");
+    // Clearing again with nothing there is still fine.
+    expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error).toBeNull();
   });
 
   it.skipIf(!dockerAvailable)("frees up again after 24 hours, and the counter table is closed to clients", async () => {
@@ -808,7 +830,7 @@ describe.skipIf(!dockerAvailable)("function privileges", () => {
       "clear_my_spend_limit(uuid)",
       "budget_guidance(uuid)",
     ];
-    const helpers = ["check_budget_item_fields(text,text,bigint,text)", "check_budget_item_member(uuid,uuid)", "note_spend_limit_change(uuid,uuid)"];
+    const helpers = ["check_budget_item_fields(text,text,bigint,text)", "check_budget_item_member(uuid,uuid)", "note_spend_limit_change(uuid,uuid,boolean)"];
     const q = (role: string, f: string) => `has_function_privilege('${role}', 'public.${f}', 'execute')`;
     const out = psql(`select ${[
       ...fns.map((f) => q("anon", f)),

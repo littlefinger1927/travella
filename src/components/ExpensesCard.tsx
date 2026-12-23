@@ -15,6 +15,7 @@ import {
   type Settlement,
 } from "@/lib/expensesApi";
 import { friendlyError } from "@/lib/friendlyError";
+import { CATEGORY_LABELS, EXPENSE_CATEGORIES, isBudgetCategory } from "@/lib/budget";
 import { computeBalances, formatAmountInput, formatMoney, parseAmount, settleUp } from "@/lib/money";
 import { Avatar } from "./Avatar";
 import type { TripMember, TripSummary } from "./types";
@@ -30,6 +31,8 @@ type Props = {
   onChanged: () => Promise<void>;
   /** The trip row itself changed (currency). */
   onTripChanged: () => void;
+  /** The trip has a budget or planned costs, so the currency is fixed. */
+  budgetLocked?: boolean;
 };
 
 type PaymentDraft = { from: string; to: string; amountMinor: number | null; nonce: number };
@@ -46,7 +49,7 @@ function dayLabel(iso: string): string {
   return Number(year) === new Date().getFullYear() ? formatDay(iso) : `${formatDay(iso)}, ${year}`;
 }
 
-export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged, onTripChanged }: Props) {
+export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged, onTripChanged, budgetLocked = false }: Props) {
   const { expenses, settlements } = money;
   const currency = trip.currency;
   const readOnly = trip.status === "cancelled";
@@ -59,6 +62,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
   const transfers = useMemo(() => settleUp(balances), [balances]);
   const total = useMemo(() => expenses.reduce((sum, e) => sum + e.amount_minor, 0), [expenses]);
   const hasMoney = expenses.length > 0 || settlements.length > 0;
+  const currencyLocked = hasMoney || budgetLocked;
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,6 +102,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
     const paidBy = String(f.get("paidBy") ?? "");
     const sharing = f.getAll("who").map(String);
     const spentOn = String(f.get("date") ?? "");
+    const category = String(f.get("category") ?? "other");
     if (!title) return fail("Say what it was for.");
     if (title.length > 120) return fail("Keep the description to 120 characters or fewer.");
     const amountMinor = parseAmount(amountText, currency);
@@ -111,7 +116,8 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
     if (!paidBy) return fail("Choose who paid.");
     if (sharing.length === 0) return fail("Choose at least one person to split it between.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(spentOn)) return fail("Choose the date.");
-    return { title, amountMinor, paidBy, participants: sharing, spentOn };
+    if (!(EXPENSE_CATEGORIES as readonly string[]).includes(category)) return fail("Choose a category.");
+    return { title, amountMinor, paidBy, participants: sharing, spentOn, category };
   }
 
   async function onAdd(e: FormEvent<HTMLFormElement>) {
@@ -223,7 +229,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
               Currency
               <select
                 value={pendingCurrency ?? currency}
-                disabled={busy || hasMoney}
+                disabled={busy || currencyLocked}
                 onChange={(e) => void onCurrency(e.target.value)}
                 className="field !min-h-10 !w-auto !py-1.5"
               >
@@ -242,8 +248,8 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
           )}
         </div>
       </div>
-      {isOrganizer && !readOnly && hasMoney && (
-        <p className="mt-2 text-sm text-ink-soft">The currency is fixed once there are expenses or payments.</p>
+      {isOrganizer && !readOnly && currencyLocked && (
+        <p className="mt-2 text-sm text-ink-soft">The currency is fixed once there are expenses, payments or a budget.</p>
       )}
       {readOnly && (
         <p role="status" className="note mt-4">
@@ -417,7 +423,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
               ariaLabel="Add expense"
               members={members}
               currency={currency}
-              initial={{ title: "", amount: "", paidBy: me.id, sharing: "all", date: null }}
+              initial={{ title: "", amount: "", paidBy: me.id, sharing: "all", date: null, category: "other" }}
               submitLabel="Add expense"
               busy={busy}
               onSubmit={(e) => void onAdd(e)}
@@ -448,6 +454,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
                         paidBy: x.paid_by,
                         sharing: x.participants,
                         date: x.spent_on,
+                        category: x.category,
                       }}
                       submitLabel="Save changes"
                       busy={busy}
@@ -468,6 +475,11 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
                       <p className="display break-words text-xl">{x.title}</p>
                       <p className="mt-1 text-sm text-ink-soft">
                         Paid by <span className="font-semibold text-ink">{nameOf(x.paid_by)}</span> · {dayLabel(x.spent_on)}
+                      </p>
+                      <p className="mt-1.5">
+                        <span className="chip" data-testid="expense-category">
+                          {isBudgetCategory(x.category) ? CATEGORY_LABELS[x.category] : "Other"}
+                        </span>
                       </p>
                     </div>
                     <p className="display tnum shrink-0 text-xl">{formatMoney(x.amount_minor, currency)}</p>
@@ -557,7 +569,7 @@ type FormProps = {
   members: TripMember[];
   currency: string;
   /** `sharing: "all"` checks everyone, including people who join while the form is open. */
-  initial: { title: string; amount: string; paidBy: string; sharing: string[] | "all"; date: string | null };
+  initial: { title: string; amount: string; paidBy: string; sharing: string[] | "all"; date: string | null; category: string };
   submitLabel: string;
   busy: boolean;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
@@ -609,6 +621,16 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
           <input name="date" type="date" defaultValue={initial.date ?? today} min="2000-01-01" max="2100-12-31" className="field" />
         </label>
       </div>
+      <label className="lbl sm:max-w-[16rem]">
+        Category
+        <select name="category" defaultValue={isBudgetCategory(initial.category) && initial.category !== "reserve" ? initial.category : "other"} className="field">
+          {EXPENSE_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {CATEGORY_LABELS[c]}
+            </option>
+          ))}
+        </select>
+      </label>
       <fieldset className="min-w-0">
         <legend className="lbl mb-2">Split between</legend>
         <div className="flex flex-wrap gap-2">

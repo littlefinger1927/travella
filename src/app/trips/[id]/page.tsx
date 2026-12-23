@@ -18,6 +18,8 @@ type Trip = {
   group_size: number | null;
   status: "planning" | "locked" | "completed" | "cancelled";
   currency: string;
+  budget_minor: number | null;
+  budget_mode: "total" | "per_person";
 };
 type Member = { id: string; user_id: string; display_name: string; role: "organizer" | "member" };
 

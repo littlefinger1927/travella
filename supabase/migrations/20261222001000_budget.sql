@@ -176,18 +176,20 @@ create index member_spend_limit_changes_idx on public.member_spend_limit_changes
 alter table public.member_spend_limit_changes enable row level security;
 revoke all on public.member_spend_limit_changes from anon, authenticated;
 
--- Internal: counts this change against the member's allowance (5 per trip per 24 hours).
-create function public.note_spend_limit_change(p_trip uuid, p_member uuid) returns void
+-- Internal: records a change. Changes that raise exposure (p_enforce) are refused once the member
+-- has made 5 in 24 hours; changes that only reduce exposure (clearing, or unsharing an unchanged
+-- amount) are never refused but are still recorded, so a clear then set cycle cannot be used to probe.
+create function public.note_spend_limit_change(p_trip uuid, p_member uuid, p_enforce boolean) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   delete from public.member_spend_limit_changes where changed_at < now() - interval '24 hours';
-  if (select count(*) from public.member_spend_limit_changes
+  if p_enforce and (select count(*) from public.member_spend_limit_changes
       where trip_id = p_trip and member_id = p_member and changed_at >= now() - interval '24 hours') >= 5 then
     raise exception 'you can change your limit up to 5 times a day';
   end if;
   insert into public.member_spend_limit_changes (trip_id, member_id) values (p_trip, p_member);
 end $$;
-revoke execute on function public.note_spend_limit_change(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.note_spend_limit_change(uuid, uuid, boolean) from public, anon, authenticated;
 
 -- 5. Functions -------------------------------------------------------------------------------------
 -- Money stays editable once a trip is completed; only a cancelled trip is read-only.
@@ -370,7 +372,11 @@ begin
   if p_amount is null or p_amount < 1 or p_amount > 1000000000000 then
     raise exception 'the amount is out of range' using errcode = '23514';
   end if;
-  perform public.note_spend_limit_change(p_trip, v_member);
+  -- Unsharing without changing the amount only reduces exposure: never refused.
+  perform public.note_spend_limit_change(p_trip, v_member, not exists (
+    select 1 from public.member_spend_limits
+    where trip_id = p_trip and member_id = v_member and comfortable_minor = p_amount
+      and share and not coalesce(p_share, false)));
   insert into public.member_spend_limits (trip_id, member_id, comfortable_minor, share, updated_at)
     values (p_trip, v_member, p_amount, coalesce(p_share, false), now())
     on conflict (trip_id, member_id)
@@ -386,7 +392,8 @@ begin
   v_member := public.member_of(p_trip);
   select status into v_status from public.trips where id = p_trip for update;
   if v_status = 'cancelled' then raise exception 'this trip is closed'; end if;
-  perform public.note_spend_limit_change(p_trip, v_member);
+  -- Clearing only reduces exposure: always allowed (and recorded).
+  perform public.note_spend_limit_change(p_trip, v_member, false);
   delete from public.member_spend_limits where trip_id = p_trip and member_id = v_member;
 end $$;
 
