@@ -377,7 +377,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
         ) : (
           BUDGET_CATEGORIES.filter((c) => items.some((i) => i.category === c)).map((c) => (
             <div key={c} className="mt-4">
-              <h4 className="text-sm font-semibold uppercase tracking-wide text-ink-soft">{CATEGORY_LABELS[c]}</h4>
+              <h4 className="text-base font-semibold text-ink-soft">{CATEGORY_LABELS[c]}</h4>
               <ul className="mt-1 flex flex-col">
                 {items
                   .filter((i) => i.category === c)
