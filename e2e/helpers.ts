@@ -36,3 +36,16 @@ export async function toggleDays(page: Page, days: string[]) {
     await expect(button).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
   }
 }
+
+/** Organizer opens a date poll, marks two days, adds them as an option and locks them: May 3 to May 4, 2027. */
+export async function lockMay3to4(org: Page) {
+  await org.getByLabel("Window start").fill("2027-05-01");
+  await org.getByLabel("Window end").fill("2027-05-10");
+  await org.getByLabel("Trip length (nights)").fill("1");
+  await org.getByRole("button", { name: "Find dates" }).click();
+  await expect(org.getByText("Tap the days you're free")).toBeVisible();
+  await toggleDays(org, ["May 3, 2027", "May 4, 2027"]);
+  await org.getByRole("button", { name: "Add May 3 to May 4 as an option" }).click();
+  await org.getByRole("button", { name: "Lock dates May 3 to May 4" }).first().click();
+  await expect(org.getByTestId("dates-locked")).toHaveText("Dates locked: May 3 to May 4");
+}
