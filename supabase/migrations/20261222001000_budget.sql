@@ -5,8 +5,10 @@
 --
 -- PRIVACY: member_spend_limits holds a private comfortable limit. A member can read only their own
 -- row, the table is NOT in the realtime publication, and the group only ever sees the aggregate
--- from budget_guidance (below), which withholds the median and the lowest value until at least
--- three members have responded, and lists an individual amount only if that member ticked "share".
+-- from budget_guidance (below): one coarse "typical" value (the median rounded to one significant
+-- figure), returned only when at least 5 members have responded and at least 3 of them are not
+-- sharing; an individual amount is listed only if that member ticked "share". Changing or clearing
+-- your own limit is rate limited (5 times per trip per 24 hours).
 
 -- 1. Trip budget -----------------------------------------------------------------------------------
 -- Clients cannot update these directly (the update grant on trips does not include them); the
@@ -161,6 +163,31 @@ create policy member_spend_limits_select_own on public.member_spend_limits
   );
 revoke all on public.member_spend_limits from anon, authenticated;
 grant select on public.member_spend_limits to authenticated;
+
+-- Rate limiting for limit changes: one row per set or clear. No client access at all (row-level
+-- security on, no policy, no grants) and not published to realtime.
+create table public.member_spend_limit_changes (
+  id uuid primary key default gen_random_uuid(),
+  trip_id uuid not null references public.trips(id) on delete cascade,
+  member_id uuid not null references public.members(id) on delete cascade,
+  changed_at timestamptz not null default now()
+);
+create index member_spend_limit_changes_idx on public.member_spend_limit_changes (trip_id, member_id, changed_at);
+alter table public.member_spend_limit_changes enable row level security;
+revoke all on public.member_spend_limit_changes from anon, authenticated;
+
+-- Internal: counts this change against the member's allowance (5 per trip per 24 hours).
+create function public.note_spend_limit_change(p_trip uuid, p_member uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.member_spend_limit_changes where changed_at < now() - interval '24 hours';
+  if (select count(*) from public.member_spend_limit_changes
+      where trip_id = p_trip and member_id = p_member and changed_at >= now() - interval '24 hours') >= 5 then
+    raise exception 'you can change your limit up to 5 times a day';
+  end if;
+  insert into public.member_spend_limit_changes (trip_id, member_id) values (p_trip, p_member);
+end $$;
+revoke execute on function public.note_spend_limit_change(uuid, uuid) from public, anon, authenticated;
 
 -- 5. Functions -------------------------------------------------------------------------------------
 -- Money stays editable once a trip is completed; only a cancelled trip is read-only.
@@ -343,6 +370,7 @@ begin
   if p_amount is null or p_amount < 1 or p_amount > 1000000000000 then
     raise exception 'the amount is out of range' using errcode = '23514';
   end if;
+  perform public.note_spend_limit_change(p_trip, v_member);
   insert into public.member_spend_limits (trip_id, member_id, comfortable_minor, share, updated_at)
     values (p_trip, v_member, p_amount, coalesce(p_share, false), now())
     on conflict (trip_id, member_id)
@@ -358,38 +386,44 @@ begin
   v_member := public.member_of(p_trip);
   select status into v_status from public.trips where id = p_trip for update;
   if v_status = 'cancelled' then raise exception 'this trip is closed'; end if;
+  perform public.note_spend_limit_change(p_trip, v_member);
   delete from public.member_spend_limits where trip_id = p_trip and member_id = v_member;
 end $$;
 
 -- The only way the group learns anything about the private limits.
---   responders    how many members have set a limit (a count, no names)
---   median_minor  the median of all limits; for an even count the lower middle value
---   lowest_minor  the smallest limit
---   shared        [{member_id, amount_minor}] for members who ticked "share" and nobody else
--- median_minor and lowest_minor are null until at least 3 members have responded, so two people
--- can never work out each other's amounts from them. `shared` may show below 3: those members chose
--- to be seen.
+--   responders     how many members have set a limit (a count, no names)
+--   typical_minor  the median of all limits (for an even count the lower middle value), rounded to
+--                  ONE significant figure, half up, in integer minor units: 438000 -> 400000,
+--                  450000 -> 500000, 7 -> 7. Null unless at least 5 members have responded AND at
+--                  least 3 of them are not sharing, so the figure is never built from a handful of
+--                  values and never mostly from amounts people chose to show.
+--   shared         [{member_id, amount_minor}] for members who ticked "share" and nobody else
+-- A non-sharer's exact amount is never returned anywhere.
 create function public.budget_guidance(p_trip uuid) returns json
 language plpgsql security definer stable set search_path = public as $$
 declare
   v_responders int;
+  v_private int;
   v_median bigint;
-  v_lowest bigint;
+  v_typical bigint;
+  v_unit bigint;
   v_shared json;
 begin
   perform public.member_of(p_trip);
-  select count(*) into v_responders from public.member_spend_limits where trip_id = p_trip;
-  if v_responders >= 3 then
-    select min(comfortable_minor) into v_lowest from public.member_spend_limits where trip_id = p_trip;
+  select count(*), count(*) filter (where not share) into v_responders, v_private
+    from public.member_spend_limits where trip_id = p_trip;
+  if v_responders >= 5 and v_private >= 3 then
     select comfortable_minor into v_median from public.member_spend_limits
       where trip_id = p_trip order by comfortable_minor offset ((v_responders - 1) / 2) limit 1;
+    v_unit := power(10, char_length(v_median::text) - 1)::bigint;
+    v_typical := ((2 * v_median + v_unit) / (2 * v_unit)) * v_unit;
   end if;
   select coalesce(json_agg(json_build_object('member_id', l.member_id, 'amount_minor', l.comfortable_minor)
                            order by m.created_at, m.id), '[]'::json)
     into v_shared
     from public.member_spend_limits l join public.members m on m.id = l.member_id
     where l.trip_id = p_trip and l.share;
-  return json_build_object('responders', v_responders, 'median_minor', v_median, 'lowest_minor', v_lowest, 'shared', v_shared);
+  return json_build_object('responders', v_responders, 'typical_minor', v_typical, 'shared', v_shared);
 end $$;
 
 -- The currency is also fixed once the trip has a budget or planned costs.

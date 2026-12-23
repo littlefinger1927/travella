@@ -41,3 +41,16 @@ To run it daily on the hosted project:
 3. Check it with `select * from cron.job;` and, after the first run, `select * from cron.job_run_details order by start_time desc limit 5;`.
 
 To stop it: `select cron.unschedule('purge-stale-guests');`. Locally there is no schedule; call `select public.purge_stale_anonymous_users();` as `postgres` if you want to try it. A guest who is purged simply gets a new guest session next time (their old session token stops working).
+
+## Residual risk: private spending limits (budget guidance)
+
+Members can keep a comfortable spending limit private. The group only sees `budget_guidance`: a
+count of responders and, once at least 5 members have responded and at least 3 of them are not
+sharing, one typical value (the median rounded to one significant figure). Changing or clearing a
+limit is limited to 5 times per trip per 24 hours.
+
+Anyone with the invite link can join as a guest. An attacker who adds many guest accounts and sets
+limits from them can still narrow a non-sharer's value down to the rounding band by watching how the
+typical value moves. The mitigations are the coarse rounding, the 5-responder and 3-private
+thresholds, and the change rate limit. An organizer-approval step for new members (a future change)
+would close this fully.

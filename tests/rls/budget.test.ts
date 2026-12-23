@@ -121,7 +121,7 @@ const NIL = "00000000-0000-0000-0000-000000000000";
 const guidance = async (client: SupabaseClient, c: Ctx) => {
   const r = await client.rpc("budget_guidance", { p_trip: c.tripId });
   expect(r.error).toBeNull();
-  return r.data as { responders: number; median_minor: number | null; lowest_minor: number | null; shared: { member_id: string; amount_minor: number }[] };
+  return r.data as { responders: number; typical_minor: number | null; shared: { member_id: string; amount_minor: number }[] };
 };
 
 describe("reading budget data", () => {
@@ -556,7 +556,22 @@ describe("private comfortable limits", () => {
   });
 });
 
+/** Everyone who is a plain number with one significant figure: 7, 40, 600000. */
+const ONE_SIG_FIG = /^[1-9]0*$/;
+
 describe("budget guidance", () => {
+  const setLimit = (client: SupabaseClient, c: Ctx, amount: number, share = false) =>
+    client.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: amount, p_share: share });
+
+  /** Five members (organizer, Leo, Mia and two more) with the given amounts, in that order. */
+  async function fiveResponders(c: Ctx, amounts: number[], shares: boolean[] = [false, false, false, false, false]) {
+    const four = await joinAs(c, "Ana");
+    const five = await joinAs(c, "Ben");
+    const who = [c.org, c.friend, c.third, four.client, five.client];
+    for (let i = 0; i < 5; i++) expect((await setLimit(who[i], c, amounts[i], shares[i])).error).toBeNull();
+    return who;
+  }
+
   it("is members-only", async () => {
     const c = await setup();
     expect((await c.stranger.rpc("budget_guidance", { p_trip: c.tripId })).error?.message).toContain("not a member");
@@ -564,56 +579,136 @@ describe("budget guidance", () => {
     expect((await c.org.rpc("budget_guidance", { p_trip: NIL })).error?.message).toContain("not a member");
   });
 
-  it("is empty with nobody responding", async () => {
+  it("is empty with nobody responding, and has no lowest value at all", async () => {
     const c = await setup();
-    expect(await guidance(c.org, c)).toEqual({ responders: 0, median_minor: null, lowest_minor: null, shared: [] });
+    const g = await guidance(c.org, c);
+    expect(g).toEqual({ responders: 0, typical_minor: null, shared: [] });
+    expect(Object.keys(g).sort()).toEqual(["responders", "shared", "typical_minor"]);
   });
 
-  it("withholds the median and the lowest below 3 responders, so nobody can derive another's amount", async () => {
+  it("returns no aggregate below 5 responders, whoever asks", async () => {
     const c = await setup();
-    await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 31111, p_share: false });
-    let g = await guidance(c.org, c);
-    expect(g).toEqual({ responders: 1, median_minor: null, lowest_minor: null, shared: [] });
-    await c.third.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 42222, p_share: false });
-    for (const who of [c.org, c.friend, c.third]) {
-      g = await guidance(who, c);
-      expect(g).toEqual({ responders: 2, median_minor: null, lowest_minor: null, shared: [] });
-      expect(JSON.stringify(g)).not.toMatch(/31111|42222/);
+    const four = await joinAs(c, "Ana");
+    await setLimit(c.friend, c, 31111);
+    await setLimit(c.third, c, 42222);
+    await setLimit(c.org, c, 50505);
+    await setLimit(four.client, c, 60606);
+    for (const who of [c.org, c.friend, c.third, four.client]) {
+      const g = await guidance(who, c);
+      expect(g).toEqual({ responders: 4, typical_minor: null, shared: [] });
+      expect(JSON.stringify(g)).not.toMatch(/31111|42222|50505|60606/);
     }
   });
 
-  it("gives the median and lowest from 3 responders, and the lower middle value for an even count", async () => {
+  it("returns no aggregate unless at least 3 responders are not sharing", async () => {
     const c = await setup();
-    const fourth = await joinAs(c, "Ana");
-    const set = (client: SupabaseClient, amount: number, share = false) => client.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: amount, p_share: share });
-    await set(c.friend, 90000);
-    await set(c.third, 20000);
-    await set(c.org, 50000);
-    // 3 responders: sorted 20000, 50000, 90000 -> median 50000, lowest 20000.
-    expect(await guidance(c.friend, c)).toEqual({ responders: 3, median_minor: 50000, lowest_minor: 20000, shared: [] });
-    await set(fourth.client, 70000);
-    // 4 responders: sorted 20000, 50000, 70000, 90000 -> lower middle value 50000.
-    expect(await guidance(c.org, c)).toEqual({ responders: 4, median_minor: 50000, lowest_minor: 20000, shared: [] });
-    // Clearing one drops back to 3.
-    await c.third.rpc("clear_my_spend_limit", { p_trip: c.tripId });
-    expect(await guidance(c.org, c)).toEqual({ responders: 3, median_minor: 70000, lowest_minor: 50000, shared: [] });
-    await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId });
-    expect(await guidance(c.org, c)).toEqual({ responders: 2, median_minor: null, lowest_minor: null, shared: [] });
+    // 5 responders, but only 2 keep theirs private.
+    await fiveResponders(c, [11111, 22222, 33333, 44444, 55555], [true, true, true, false, false]);
+    const g = await guidance(c.org, c);
+    expect(g.responders).toBe(5);
+    expect(g.typical_minor).toBeNull();
+    expect(g.shared).toHaveLength(3);
+    expect(JSON.stringify(g)).not.toMatch(/44444|55555/);
   });
 
-  it("lists only opted-in amounts in `shared`, even below 3 responders, and nothing else", async () => {
+  it("two of three members sharing with one private: nothing aggregate, and the private amount stays hidden", async () => {
     const c = await setup();
-    await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 31111, p_share: true });
-    await c.third.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 42222, p_share: false });
+    await setLimit(c.friend, c, 31111, true);
+    await setLimit(c.third, c, 42222, true);
+    await setLimit(c.org, c, 53333, false);
+    for (const who of [c.org, c.friend, c.third]) {
+      const g = await guidance(who, c);
+      expect(g.responders).toBe(3);
+      expect(g.typical_minor).toBeNull();
+      expect(g.shared).toEqual([
+        { member_id: c.friendMember, amount_minor: 31111 },
+        { member_id: c.thirdMember, amount_minor: 42222 },
+      ]);
+      expect(JSON.stringify(g)).not.toContain("53333");
+    }
+  });
+
+  it("gives the median rounded to one significant figure from 5 responders (3 private)", async () => {
+    const c = await setup();
+    // Sorted: 12000, 38000, 438000, 520000, 910000 -> median 438000 -> 400000.
+    await fiveResponders(c, [520000, 12000, 910000, 438000, 38000]);
+    for (const who of [c.org, c.friend]) {
+      const g = await guidance(who, c);
+      expect(g).toEqual({ responders: 5, typical_minor: 400000, shared: [] });
+      expect(JSON.stringify(g)).not.toContain("438000");
+    }
+  });
+
+  it("rounds half up, uses the lower middle value for an even count, and keeps single digits", async () => {
+    // Median 450000 -> 500000 (half up).
+    let c = await setup();
+    await fiveResponders(c, [1000, 2000, 450000, 800000, 900000]);
+    expect((await guidance(c.org, c)).typical_minor).toBe(500000);
+    // 6 responders: lower middle (third) value 43800 -> 40000.
+    c = await setup();
+    const six = await fiveResponders(c, [10000, 20000, 43800, 51000, 60000]);
+    const sixth = await joinAs(c, "Cy");
+    await setLimit(sixth.client, c, 70000);
+    const g = await guidance(six[0], c);
+    expect(g).toEqual({ responders: 6, typical_minor: 40000, shared: [] });
+    // Single digit amounts are already one significant figure.
+    c = await setup();
+    await fiveResponders(c, [7, 7, 7, 7, 7]);
+    expect((await guidance(c.org, c)).typical_minor).toBe(7);
+    // 95 rounds up to 100; 949999 stays 900000.
+    c = await setup();
+    await fiveResponders(c, [1, 2, 95, 96, 97]);
+    expect((await guidance(c.org, c)).typical_minor).toBe(100);
+  });
+
+  it("is not moved off its band by one extreme responder", async () => {
+    const c = await setup();
+    const who = await fiveResponders(c, [520000, 12000, 910000, 438000, 38000]);
+    expect((await guidance(c.org, c)).typical_minor).toBe(400000);
+    await setLimit(who[2], c, 1_000_000_000_000);
+    expect((await guidance(c.org, c)).typical_minor).toBe(400000);
+    await setLimit(who[2], c, 1);
+    const g = await guidance(c.org, c);
+    expect(ONE_SIG_FIG.test(String(g.typical_minor))).toBe(true);
+  });
+
+  it("only ever returns a one-significant-figure number or null, however many guest accounts join", async () => {
+    const c = await setup();
+    const victim = 31111;
+    await setLimit(c.friend, c, victim);
+    const seen: (number | null)[] = [];
+    // An attacker adds guest accounts one at a time, each setting a limit; after every join the
+    // output is read by the attacker (the organizer here) and by the victim.
+    for (let i = 0; i < 7; i++) {
+      const g = await joinAs(c, `Guest ${i}`);
+      await setLimit(g.client, c, 20000 + i * 7919);
+      for (const who of [c.org, c.friend]) {
+        const out = await guidance(who, c);
+        expect(JSON.stringify(out)).not.toContain(String(victim));
+        expect(out.shared).toEqual([]);
+        if (out.typical_minor !== null) expect(String(out.typical_minor)).toMatch(ONE_SIG_FIG);
+        if (who === c.org) seen.push(out.typical_minor);
+      }
+    }
+    // Early on there were too few responders; later a value appears, but only ever coarse.
+    expect(seen[0]).toBeNull();
+    expect(seen.some((v) => v !== null)).toBe(true);
+    // Even a limit equal to a round number never returns anyone's exact non-round value.
+    expect(seen.every((v) => v === null || v !== victim)).toBe(true);
+  });
+
+  it("lists only opted-in amounts in `shared` and nothing else", async () => {
+    const c = await setup();
+    await setLimit(c.friend, c, 31111, true);
+    await setLimit(c.third, c, 42222, false);
     let g = await guidance(c.org, c);
     expect(g.responders).toBe(2);
-    expect(g.median_minor).toBeNull();
+    expect(g.typical_minor).toBeNull();
     expect(g.shared).toEqual([{ member_id: c.friendMember, amount_minor: 31111 }]);
     expect(JSON.stringify(g)).not.toContain("42222");
-    // Opting out removes it again; opting in later adds it.
-    await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 31111, p_share: false });
+    await setLimit(c.friend, c, 31111, false);
     expect((await guidance(c.third, c)).shared).toEqual([]);
-    await c.third.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 42222, p_share: true });
+    await setLimit(c.third, c, 42222, true);
     g = await guidance(c.org, c);
     expect(g.shared).toEqual([{ member_id: c.thirdMember, amount_minor: 42222 }]);
     expect(JSON.stringify(g)).not.toContain("31111");
@@ -621,11 +716,41 @@ describe("budget guidance", () => {
 
   it("keeps each trip's guidance separate", async () => {
     const c = await setup();
-    await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 5555, p_share: true });
+    await setLimit(c.friend, c, 5555, true);
     const other = await guest();
     const otherTrip = await createTrip(other, "Other", "Zed", 4);
     const r = await other.rpc("budget_guidance", { p_trip: otherTrip.id });
-    expect(r.data).toEqual({ responders: 0, median_minor: null, lowest_minor: null, shared: [] });
+    expect(r.data).toEqual({ responders: 0, typical_minor: null, shared: [] });
+  });
+});
+
+describe("limit change rate limit", () => {
+  it("allows 5 changes (sets or clears) per trip per 24 hours, per member", async () => {
+    const c = await setup();
+    const set = (client: SupabaseClient, n: number) => client.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 1000 + n, p_share: false });
+    for (let i = 0; i < 3; i++) expect((await set(c.friend, i)).error, `set ${i}`).toBeNull();
+    expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error).toBeNull();
+    expect((await set(c.friend, 4)).error).toBeNull();
+    // The sixth change in a day is refused, whether it sets or clears.
+    expect((await set(c.friend, 5)).error?.message).toContain("up to 5 times");
+    expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error?.message).toContain("up to 5 times");
+    // The value from the fifth change stands.
+    expect((await c.friend.from("member_spend_limits").select("comfortable_minor")).data).toEqual([{ comfortable_minor: 1004 }]);
+    // Other members are unaffected, and so is another trip for the same person.
+    expect((await set(c.third, 0)).error).toBeNull();
+    const otherTrip = await createTrip(c.friend, "Mine", "Leo", 4);
+    expect((await c.friend.rpc("set_my_spend_limit", { p_trip: otherTrip.id, p_amount: 5, p_share: false })).error).toBeNull();
+  });
+
+  it.skipIf(!dockerAvailable)("frees up again after 24 hours, and the counter table is closed to clients", async () => {
+    const c = await setup();
+    for (let i = 0; i < 5; i++) await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 100 + i, p_share: false });
+    expect((await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 1, p_share: false })).error).not.toBeNull();
+    psql(`update public.member_spend_limit_changes set changed_at = now() - interval '25 hours' where member_id = '${c.friendMember}';`);
+    expect((await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 1, p_share: false })).error).toBeNull();
+    expect((await c.friend.from("member_spend_limit_changes").select("*")).error).not.toBeNull();
+    expect((await visitor().from("member_spend_limit_changes").select("*")).error).not.toBeNull();
+    expect(psql(`select count(*) from pg_publication_tables where tablename = 'member_spend_limit_changes';`)).toBe("0");
   });
 });
 
@@ -683,7 +808,7 @@ describe.skipIf(!dockerAvailable)("function privileges", () => {
       "clear_my_spend_limit(uuid)",
       "budget_guidance(uuid)",
     ];
-    const helpers = ["check_budget_item_fields(text,text,bigint,text)", "check_budget_item_member(uuid,uuid)"];
+    const helpers = ["check_budget_item_fields(text,text,bigint,text)", "check_budget_item_member(uuid,uuid)", "note_spend_limit_change(uuid,uuid)"];
     const q = (role: string, f: string) => `has_function_privilege('${role}', 'public.${f}', 'execute')`;
     const out = psql(`select ${[
       ...fns.map((f) => q("anon", f)),
