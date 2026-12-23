@@ -181,13 +181,21 @@ revoke all on public.member_spend_limit_changes from anon, authenticated;
 -- amount) are never refused but are still recorded, so a clear then set cycle cannot be used to probe.
 create function public.note_spend_limit_change(p_trip uuid, p_member uuid, p_enforce boolean) returns void
 language plpgsql security definer set search_path = public as $$
+declare v_recent int;
 begin
-  delete from public.member_spend_limit_changes where changed_at < now() - interval '24 hours';
-  if p_enforce and (select count(*) from public.member_spend_limit_changes
-      where trip_id = p_trip and member_id = p_member and changed_at >= now() - interval '24 hours') >= 5 then
+  -- Housekeeping is scoped to this member and trip (index: trip_id, member_id, changed_at).
+  delete from public.member_spend_limit_changes
+    where trip_id = p_trip and member_id = p_member and changed_at < now() - interval '24 hours';
+  select count(*) into v_recent from public.member_spend_limit_changes
+    where trip_id = p_trip and member_id = p_member and changed_at >= now() - interval '24 hours';
+  if p_enforce and v_recent >= 5 then
     raise exception 'you can change your limit up to 5 times a day';
   end if;
-  insert into public.member_spend_limit_changes (trip_id, member_id) values (p_trip, p_member);
+  -- Five rows already refuse every further exposure-raising change, so once the allowance is used
+  -- up nothing more is recorded: the log cannot be grown by repeated calls.
+  if v_recent < 5 then
+    insert into public.member_spend_limit_changes (trip_id, member_id) values (p_trip, p_member);
+  end if;
 end $$;
 revoke execute on function public.note_spend_limit_change(uuid, uuid, boolean) from public, anon, authenticated;
 
@@ -388,13 +396,18 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_member uuid;
   v_status text;
+  v_rows int;
 begin
   v_member := public.member_of(p_trip);
   select status into v_status from public.trips where id = p_trip for update;
   if v_status = 'cancelled' then raise exception 'this trip is closed'; end if;
-  -- Clearing only reduces exposure: always allowed (and recorded).
-  perform public.note_spend_limit_change(p_trip, v_member, false);
   delete from public.member_spend_limits where trip_id = p_trip and member_id = v_member;
+  get diagnostics v_rows = row_count;
+  -- Clearing only reduces exposure: always allowed. It is recorded (so clear then set cannot be
+  -- used to probe) only if something was actually removed.
+  if v_rows > 0 then
+    perform public.note_spend_limit_change(p_trip, v_member, false);
+  end if;
 end $$;
 
 -- The only way the group learns anything about the private limits.

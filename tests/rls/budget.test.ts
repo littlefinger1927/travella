@@ -764,6 +764,27 @@ describe("limit change rate limit", () => {
     expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error).toBeNull();
   });
 
+  it.skipIf(!dockerAvailable)("cannot grow the change log by spamming clear, and clearing nothing records nothing", async () => {
+    const c = await setup();
+    const changes = () => Number(psql(`select count(*) from public.member_spend_limit_changes where trip_id = '${c.tripId}' and member_id = '${c.friendMember}';`));
+    // Clear on an empty state records nothing.
+    for (let i = 0; i < 3; i++) expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error).toBeNull();
+    expect(changes()).toBe(0);
+    // Use up the allowance with 4 sets and a clear (5 changes).
+    for (let i = 0; i < 4; i++) expect((await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 100 + i, p_share: false })).error).toBeNull();
+    expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error).toBeNull();
+    expect(changes()).toBe(5);
+    // Spamming clear 50 times never errors and never grows the log past 5.
+    for (let i = 0; i < 50; i++) expect((await c.friend.rpc("clear_my_spend_limit", { p_trip: c.tripId })).error).toBeNull();
+    expect(changes()).toBeLessThanOrEqual(5);
+    // Sets stay refused while over the allowance.
+    expect((await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 100, p_share: false })).error?.message).toContain("up to 5 times");
+    expect(changes()).toBe(5);
+    // Another member's allowance and log are untouched.
+    expect(Number(psql(`select count(*) from public.member_spend_limit_changes where member_id = '${c.thirdMember}';`))).toBe(0);
+    expect((await c.third.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 100, p_share: false })).error).toBeNull();
+  });
+
   it.skipIf(!dockerAvailable)("frees up again after 24 hours, and the counter table is closed to clients", async () => {
     const c = await setup();
     for (let i = 0; i < 5; i++) await c.friend.rpc("set_my_spend_limit", { p_trip: c.tripId, p_amount: 100 + i, p_share: false });
