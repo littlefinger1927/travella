@@ -1,7 +1,9 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { HeroCalendar } from "@/components/HeroCalendar";
 import { VoteSummary } from "@/components/VoteSummary";
+import { PHOTOS } from "@/lib/photos";
 import type { Vote } from "@/lib/tally";
 
 const PEOPLE = ["Maya", "Leo", "Priya", "Sam", "Noor"];
@@ -40,7 +42,23 @@ export default function Home() {
             </Link>
           </div>
         </div>
-        <HeroCalendar />
+        <div>
+          <div className="aspect-[4/3] overflow-hidden rounded-[1.75rem] bg-cobalt-deep">
+            <Image
+              src={PHOTOS["home-friends"].src}
+              alt={PHOTOS["home-friends"].alt}
+              width={PHOTOS["home-friends"].width}
+              height={PHOTOS["home-friends"].height}
+              priority
+              sizes="(min-width: 1152px) 520px, (min-width: 1024px) 46vw, 100vw"
+              className="size-full object-cover"
+              style={{ objectPosition: "50% 45%" }}
+            />
+          </div>
+          <div className="relative -mt-20 w-[92%] shadow-[0_22px_40px_-24px_rgb(14_26_51/0.45)] sm:-mt-28 lg:-mt-24">
+            <HeroCalendar />
+          </div>
+        </div>
       </section>
 
       <section className="grid items-center gap-8 border-t border-line py-16 lg:grid-cols-2 lg:gap-16 lg:py-24">
@@ -110,17 +128,36 @@ export default function Home() {
       </section>
 
       <section
-        className="rounded-[1.75rem] bg-cobalt-deep px-6 py-12 text-white sm:px-12 sm:py-16"
+        className="grid items-center gap-8 rounded-[1.75rem] bg-cobalt-deep p-6 text-white sm:p-10 lg:grid-cols-[1fr_0.85fr] lg:gap-12 lg:p-12"
         style={{ ["--ring" as string]: "var(--cobalt-deep)" }}
       >
-        <h2 className={h2}>Pick the dates. Pick the plan.</h2>
-        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Link href="/trips/new" className="btn px-7 text-lg" style={{ minHeight: "3.25rem", background: "var(--lemon)", color: "var(--ink)" }}>
-            Start a trip
-          </Link>
-          <p className="text-white/85">Got an invite? Open the link your friend sent you.</p>
+        <div>
+          <h2 className={h2}>Pick the dates. Pick the plan.</h2>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link href="/trips/new" className="btn px-7 text-lg" style={{ minHeight: "3.25rem", background: "var(--lemon)", color: "var(--ink)" }}>
+              Start a trip
+            </Link>
+            <p className="text-white/85">Got an invite? Open the link your friend sent you.</p>
+          </div>
+        </div>
+        <div className="aspect-[16/10] overflow-hidden rounded-2xl">
+          <Image
+            src={PHOTOS["home-lisbon-roofs"].src}
+            alt={PHOTOS["home-lisbon-roofs"].alt}
+            width={PHOTOS["home-lisbon-roofs"].width}
+            height={PHOTOS["home-lisbon-roofs"].height}
+            loading="lazy"
+            sizes="(min-width: 1152px) 470px, (min-width: 1024px) 40vw, 100vw"
+            className="size-full object-cover"
+          />
         </div>
       </section>
+
+      <p className="mt-8 text-sm">
+        <Link href="/credits" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
+          Photo credits
+        </Link>
+      </p>
     </main>
   );
 }
