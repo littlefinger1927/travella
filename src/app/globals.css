@@ -235,7 +235,7 @@ h3 {
   .day {
     position: relative;
     display: flex;
-    min-height: 3.5rem;
+    min-height: 4.25rem;
     flex-direction: column;
     justify-content: space-between;
     align-items: flex-start;
@@ -244,7 +244,7 @@ h3 {
     border-radius: 0.8rem;
     background: var(--paper);
     color: var(--ink);
-    font-size: 0.85rem;
+    font-size: 0.95rem;
     font-weight: 600;
     cursor: pointer;
     transition:

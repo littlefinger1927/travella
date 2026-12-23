@@ -215,7 +215,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
             </span>
           </div>
 
-          <div className={`mt-4 grid gap-8 ${months.length > 1 ? "md:grid-cols-2" : "max-w-[34rem]"}`}>
+          <div className={`mt-4 grid gap-8 ${months.length > 1 ? "md:grid-cols-2" : ""}`}>
             {months.map((m) => (
               <div key={m.key}>
                 <h3 className="display mb-2 text-xl">{m.label}</h3>
@@ -243,7 +243,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                         <span>{Number(day.slice(8))}</span>
                         <span aria-hidden className="flex flex-wrap gap-[3px]">
                           {who.map((idx) => (
-                            <Pip key={idx} index={idx} size={7} />
+                            <Pip key={idx} index={idx} size={9} />
                           ))}
                         </span>
                       </button>
