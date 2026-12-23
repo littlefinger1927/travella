@@ -75,8 +75,7 @@ export function PlanItinerary({ plan, writtenNote }: { plan: Pick<TripPlan, "iti
       </summary>
       {writtenNote && (
         <p className="note mt-3 text-sm" data-testid="plan-written-note">
-          Applying the plan adds each activity and free-time item below with its title, its time and this note: <span className="font-semibold">{writtenNote}</span> Other lines
-          are shown here only.
+          Applying the plan adds each activity and free-time item below with its title, its time and this note: <span className="font-semibold">{writtenNote}</span>. Other lines are shown here only.
         </p>
       )}
       <ol className="mt-3 flex flex-col gap-4">

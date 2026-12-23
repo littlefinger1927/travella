@@ -149,12 +149,19 @@ test("a visitor starts a trip from a plan with reminders off; nothing about thei
   await expect(plans).not.toContainText(DIET);
   await expect(plans).not.toContainText("Food: look for");
   await expect(plans).not.toContainText("check each place before you go");
-  const stored = page.waitForResponse((r) => r.url().includes("/rest/v1/plan_proposals") && r.request().method() === "GET");
+  const bodies: string[] = [];
+  await page.route("**/rest/v1/plan_proposals*", async (route) => {
+    const res = await route.fetch();
+    bodies.push(await res.text());
+    await route.fulfill({ response: res });
+  });
   await page.reload();
-  const body = await (await stored).text();
+  await expect(page.getByRole("region", { name: "Plans", exact: true }).getByTestId("plan-proposal")).toHaveCount(1);
+  const body = bodies.join("\n");
   expect(body).toContain("Lisbon: Balanced");
   expect(body).not.toMatch(DIET);
   expect(body).not.toContain("meal_note");
+  await page.unroute("**/rest/v1/plan_proposals*");
 
   // A friend sees it, with no way to apply or dismiss it, and no dietary wording either.
   const friend = await joinAs(browser, inviteUrl, "Leo");
