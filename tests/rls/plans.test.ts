@@ -534,8 +534,12 @@ describe("apply_plan_proposal", () => {
     const r = await c.org.rpc("apply_plan_proposal", { p_proposal: id });
     expect(r.error).toBeNull();
     expect(r.data).toMatchObject({ itinerary_items_added: candidates.length, itinerary_items_skipped: 0 });
-    const { data: rows } = await c.org.from("itinerary_items").select("day, start_time, title, note, plan_proposal_id, added_by").eq("trip_id", c.tripId).order("day").order("start_time");
+    const { data: rows } = await c.org.from("itinerary_items").select("day, start_time, title, note, plan_proposal_id, added_by, activity_id, confirmed").eq("trip_id", c.tripId).order("day").order("start_time");
     expect(rows).toHaveLength(candidates.length);
+    // The activity id travels with each item (null for free time); nothing starts confirmed.
+    expect(rows!.map((x) => x.activity_id).filter((x) => x).sort()).toEqual(candidates.map((i) => i.activityId).filter((x): x is string => !!x).sort());
+    expect(rows!.filter((x) => x.title === "Free time").every((x) => x.activity_id === null)).toBe(true);
+    expect(rows!.every((x) => x.confirmed === false)).toBe(true);
     for (const row of rows!) {
       expect(row.plan_proposal_id).toBe(id);
       expect(row.added_by).toBe(c.orgMember);
