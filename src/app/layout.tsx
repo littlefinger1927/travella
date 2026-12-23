@@ -36,8 +36,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="page flex h-16 shrink-0 items-center">
+        <header className="page flex h-16 shrink-0 items-center justify-between gap-4">
           <Wordmark />
+          <nav aria-label="Main">
+            <Link href="/plan" className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline">
+              Plan a trip
+            </Link>
+          </nav>
         </header>
         {children}
       </body>
