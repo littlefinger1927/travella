@@ -11,6 +11,7 @@ import {
   type Proposal,
   type Vote,
 } from "@/lib/decide";
+import { isWebLink } from "@/lib/itinerary";
 import { Avatar } from "./Avatar";
 import { VoteButtons } from "./VoteButtons";
 import { VoteSummary } from "./VoteSummary";
@@ -23,6 +24,8 @@ type Props = {
   isOrganizer: boolean;
   data: DecideData;
   onChanged: () => Promise<void>;
+  /** Offered for confirmed proposals once the itinerary is open. */
+  onAddToItinerary?: (proposal: Proposal) => void;
 };
 
 const RAIL: Record<Proposal["status"], string> = {
@@ -38,11 +41,7 @@ const STATUS_LABEL: Record<Proposal["status"], string> = {
   rejected: "Rejected",
 };
 
-function isWebLink(url: string | null): url is string {
-  return !!url && /^https?:\/\//i.test(url);
-}
-
-export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: Props) {
+export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, onAddToItinerary }: Props) {
   const { proposals, proposalVotes } = data;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -220,6 +219,17 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged }: 
                           )
                         }
                       />
+                      {onAddToItinerary && p.status === "confirmed" && (
+                        <button
+                          type="button"
+                          aria-label={`Add to itinerary: ${p.title}`}
+                          disabled={busy}
+                          onClick={() => onAddToItinerary(p)}
+                          className="btn btn-quiet btn-small"
+                        >
+                          Add to itinerary
+                        </button>
+                      )}
                       {isOrganizer && p.status !== "confirmed" && (
                         <button
                           type="button"

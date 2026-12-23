@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadDecideData, type DecideData } from "@/lib/decide";
 import { useTripRealtime } from "@/lib/realtime";
+import type { ItineraryItem } from "@/lib/itinerary";
+import { loadItinerary } from "@/lib/itineraryApi";
+import { ItineraryCard, type ItineraryPrefill } from "./ItineraryCard";
 import { DatesCard } from "./DatesCard";
 import { PlacesCard } from "./PlacesCard";
 import type { TripMember, TripSummary } from "./types";
@@ -18,14 +21,24 @@ type Props = {
 
 export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }: Props) {
   const [data, setData] = useState<DecideData | null>(null);
+  const [items, setItems] = useState<ItineraryItem[]>([]);
+  const [prefill, setPrefill] = useState<ItineraryPrefill | null>(null);
   const [failed, setFailed] = useState(false);
   const tripId = trip.id;
+  // The itinerary only exists once the dates are locked; before that nothing is loaded.
+  const itineraryOpen = trip.status === "locked" && !!trip.start_date && !!trip.end_date;
+  const itineraryOpenRef = useRef(itineraryOpen);
+  const itemIdsRef = useRef<ReadonlySet<string>>(new Set());
 
   // Only the most recent request may update the screen; older responses are dropped.
   const requestCounter = useRef(0);
   const latestRequest = useRef<Promise<void> | null>(null);
   const mounted = useRef(true);
   const dataRef = useRef<DecideData | null>(null);
+
+  useEffect(() => {
+    itineraryOpenRef.current = itineraryOpen;
+  });
 
   useEffect(() => {
     mounted.current = true;
@@ -38,10 +51,15 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
     const id = ++requestCounter.current;
     const request = (async () => {
       try {
-        const next = await loadDecideData(tripId);
+        const [next, nextItems] = await Promise.all([
+          loadDecideData(tripId),
+          itineraryOpenRef.current ? loadItinerary(tripId) : Promise.resolve([] as ItineraryItem[]),
+        ]);
         if (!mounted.current || id !== requestCounter.current) return;
         dataRef.current = next;
+        itemIdsRef.current = new Set(nextItems.map((i) => i.id));
         setData(next);
+        setItems(nextItems);
         setFailed(false);
       } catch (err) {
         if (!mounted.current || id !== requestCounter.current) return;
@@ -57,12 +75,12 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, itineraryOpen]);
 
   useTripRealtime(tripId, {
     onTripChanged,
     onDataChanged: reload,
-    knowsRow: (id) => dataRef.current?.rowIds.has(id) ?? false,
+    knowsRow: (id) => (dataRef.current?.rowIds.has(id) ?? false) || itemIdsRef.current.has(id),
   });
 
   if (failed && !data) {
@@ -109,6 +127,20 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
         me={me}
         isOrganizer={isOrganizer}
         data={data}
+        onChanged={reload}
+        onAddToItinerary={
+          itineraryOpen
+            ? (p) => setPrefill((prev) => ({ title: p.title, url: p.url, nonce: (prev?.nonce ?? 0) + 1 }))
+            : undefined
+        }
+      />
+      <ItineraryCard
+        trip={trip}
+        members={members}
+        me={me}
+        isOrganizer={isOrganizer}
+        items={items}
+        prefill={prefill}
         onChanged={reload}
       />
     </div>
