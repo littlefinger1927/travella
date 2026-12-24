@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PlanResults } from "@/components/planner/PlanResults";
@@ -135,6 +136,11 @@ export default function PlanPage() {
           </div>
         )}
       </div>
+      <p className="mt-12 text-sm">
+        <Link href="/credits" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
+          Photo credits
+        </Link>
+      </p>
     </main>
   );
 }

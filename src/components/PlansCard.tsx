@@ -8,6 +8,7 @@ import { itemDayFor } from "@/lib/planner";
 import { applyPlanProposal, dismissPlanProposal, purgeDismissedPlans, type PlanProposalRow, type PlansData } from "@/lib/plannerApi";
 import { Avatar } from "./Avatar";
 import { PlanCardBoundary } from "./planner/PlanCardBoundary";
+import { PlanThumb } from "./planner/PlanPhoto";
 import { FitStatus, PlanAssumptions, PlanBreakdown, PlanItinerary, SampleNote } from "./planner/PlanParts";
 import type { TripMember, TripSummary } from "./types";
 
@@ -205,7 +206,9 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
     return (
       <>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-start gap-3">
+            <PlanThumb destinationId={plan.destinationId} />
+            <div className="min-w-0">
             <h3 className="display text-xl">{p.title}</h3>
             <p className="text-sm text-ink-soft">
               {p.destination} · {plan.nights} {plan.nights === 1 ? "night" : "nights"} · {plan.people} {plan.people === 1 ? "person" : "people"}
@@ -214,6 +217,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
               {names.has(p.created_by) && <Avatar name={names.get(p.created_by)!} index={indexOf.get(p.created_by) ?? 0} size={22} decorative />}
               Added by {savedBy}
             </p>
+            </div>
           </div>
           <div className="text-right">
             <p className="display tnum text-2xl">
