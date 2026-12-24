@@ -136,7 +136,10 @@ export default function PlanPage() {
           </div>
         )}
       </div>
-      <p className="mt-12 text-sm">
+      <p className="mt-12 flex flex-wrap items-center gap-x-6 text-sm">
+        <Link href="/explore" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
+          Explore activities
+        </Link>
         <Link href="/credits" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
           Photo credits
         </Link>

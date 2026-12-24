@@ -23,6 +23,8 @@ export type Proposal = {
   note: string | null;
   status: "proposed" | "confirmed" | "rejected";
   proposed_by: string;
+  /** Set when it was suggested from the Explore page (a sample catalog activity). */
+  activity_id?: string | null;
 };
 export type ProposalVote = { id?: string; proposal_id: string; member_id: string; vote: Vote; note: string | null };
 

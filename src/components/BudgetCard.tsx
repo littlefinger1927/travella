@@ -438,7 +438,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
                           </p>
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                          <span className="chip">{i.source === "planner" ? "Sample estimate from a plan" : "Estimate"}</span>
+                          <span className="chip">{i.source === "planner" ? "Sample estimate from a plan" : i.source === "sample" ? "Sample estimate from Explore" : "Estimate"}</span>
                           {linked && (
                             <span className="chip chip-confirmed">
                               Settled by expense: {linked.title} ({fmt(linked.amount_minor)})

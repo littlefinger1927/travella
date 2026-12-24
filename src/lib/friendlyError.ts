@@ -1,6 +1,13 @@
 /** Turns the messages our database functions raise into short, kind sentences for the UI. */
 
 const RULES: [needle: string, text: string][] = [
+  ["already suggested to the group", "Already suggested to the group."],
+  ["proposals_trip_activity_idx", "Already suggested to the group."],
+  ["that activity is already in this trip", "That activity is already in this trip."],
+  ["not in the catalog", "That activity isn't in the catalog."],
+  ["only the organizer can add an activity", "Only the organizer can add an activity to the trip."],
+  ["activity prices are in us dollars", "Activity prices are in US dollars, so adding is unavailable for this trip."],
+  ["the start time must be hh:mm", "The start time must look like 14:30."],
   ["unconfirm this item first", "Unconfirm this item first."],
   ["only the organizer can change planner items", "Only the organizer can change planner items."],
   ["planner controls are priced in us dollars", "These controls are priced in US dollars; this trip uses another currency."],

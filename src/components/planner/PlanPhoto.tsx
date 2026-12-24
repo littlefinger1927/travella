@@ -2,7 +2,7 @@ import Image from "next/image";
 import { destinationPhoto } from "@/lib/photos";
 
 /** Object-position per destination so the crop keeps the subject of the photo. */
-const FOCUS: Record<string, string> = {
+export const PHOTO_FOCUS: Record<string, string> = {
   lisbon: "50% 55%",
   "mexico-city": "50% 35%",
   tokyo: "50% 50%",
@@ -25,7 +25,7 @@ export function PlanBanner({ destinationId }: { destinationId: string }) {
         sizes="(min-width: 1152px) 360px, (min-width: 1024px) 30vw, 100vw"
         loading="lazy"
         className="size-full object-cover"
-        style={{ objectPosition: FOCUS[destinationId] ?? "50% 50%" }}
+        style={{ objectPosition: PHOTO_FOCUS[destinationId] ?? "50% 50%" }}
       />
     </div>
   );
@@ -44,7 +44,7 @@ export function PlanThumb({ destinationId }: { destinationId: string }) {
       sizes="64px"
       loading="lazy"
       className="size-16 shrink-0 rounded-xl object-cover"
-      style={{ objectPosition: FOCUS[destinationId] ?? "50% 50%" }}
+      style={{ objectPosition: PHOTO_FOCUS[destinationId] ?? "50% 50%" }}
     />
   );
 }
