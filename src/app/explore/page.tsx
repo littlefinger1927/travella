@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActivityCard, type TripActions } from "@/components/explore/ActivityCard";
 import { ExploreBanner } from "@/components/explore/ExploreBanner";
+import { ProviderSection } from "@/components/explore/ProviderSection";
 import { headcountOf } from "@/lib/budget";
 import { itineraryDays } from "@/lib/itinerary";
 import {
@@ -393,6 +394,8 @@ function Explore() {
           </ul>
         )}
       </div>
+
+      <ProviderSection destinationId={filters.destinationId} destinationName={destination?.name ?? null} query={filters.query} />
 
       <p className="mt-12 text-sm">
         <Link href="/credits" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
