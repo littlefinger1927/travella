@@ -58,14 +58,19 @@ function eligibleActivities(dest: Destination, input: PlannerInput) {
 }
 
 /** A destination qualifies when it has something matching what was asked for. */
-function qualifies(dest: Destination, input: PlannerInput): boolean {
+export function qualifies(dest: Destination, input: PlannerInput): boolean {
   const eligible = eligibleActivities(dest, input);
   if (input.interests.length > 0) return eligible.some((a) => input.interests.includes(a.category));
   return eligible.length >= 2;
 }
 
-function makePlan(input: PlannerInput, dest: Destination, style: Style, pacing: Pacing, variant: Pacing | null): TripPlan {
+/** Optimizer levers passed through to the itinerary builder (see itineraryBuilder.ts). */
+export type PlanExtras = { dropActivityIds?: readonly string[]; preferFree?: boolean; pacing?: Pacing; style?: Style };
+
+function makePlan(input: PlannerInput, dest: Destination, style: Style, pacing: Pacing, variant: Pacing | null, extras: PlanExtras = {}): TripPlan {
   const built = buildItinerary({
+    dropActivityIds: extras.dropActivityIds,
+    preferFree: extras.preferFree,
     destination: dest,
     people: input.people,
     nights: input.nights,
@@ -122,7 +127,8 @@ function makePlan(input: PlannerInput, dest: Destination, style: Style, pacing: 
   void _diet;
   void _access;
   return {
-    id: `plan-${hash(JSON.stringify([forId, dest.id, variant]))}`,
+    // Extras are part of the id only when present, so ordinary plans keep the ids they always had.
+    id: `plan-${hash(JSON.stringify(extraKey(extras) ? [forId, dest.id, variant, extraKey(extras)] : [forId, dest.id, variant]))}`,
     title: variant ? `${dest.name}: ${VARIANT_LABEL[variant]}` : `${dest.name}, ${plural(input.nights, "night", "nights")}`,
     destination: `${dest.name}, ${dest.country}`,
     destinationId: dest.id,
@@ -145,6 +151,26 @@ function makePlan(input: PlannerInput, dest: Destination, style: Style, pacing: 
     priceConfidence: "sample",
     notes,
   };
+}
+
+function extraKey(extras: PlanExtras): string {
+  const drop = [...(extras.dropActivityIds ?? [])].sort().join(",");
+  return `${drop ? `drop:${drop}` : ""}${extras.preferFree ? "|free" : ""}${extras.pacing ? `|pace:${extras.pacing}` : ""}${extras.style ? `|style:${extras.style}` : ""}`;
+}
+
+const VARIANT_STEP: Record<Pacing, -1 | 0 | 1> = { lean: -1, balanced: 0, comfortable: 1 };
+
+/**
+ * Builds one plan for a destination from the answers, the way generatePlans does: a variant sets the
+ * style step and the pacing, and no variant means the answers' own style with balanced pacing. The
+ * budget optimizer calls this to recompute every suggestion (never by hand). `extras.pacing` overrides
+ * the pacing only and `extras.style` sets the plan's final style. Returns null when the destination is unknown.
+ */
+export function buildPlan(input: PlannerInput, destinationId: string, variant: Pacing | null, extras: PlanExtras = {}): TripPlan | null {
+  const dest = getDestination(destinationId);
+  if (!dest) return null;
+  const style = extras.style ?? (variant ? stepStyle(input.style, VARIANT_STEP[variant]) : input.style);
+  return makePlan(input, dest, style, extras.pacing ?? variant ?? "balanced", variant, extras);
 }
 
 const NOTHING = "match your interests and access needs";
