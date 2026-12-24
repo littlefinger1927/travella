@@ -1,0 +1,33 @@
+{
+  "_fixture": "Hand-written to match the documented GET /1/tours response. Not real GetYourGuide data.",
+  "_metadata": { "descriptor": "FIXTURE", "totalCount": 3, "limit": 10, "offset": 0 },
+  "data": {
+    "tours": [
+      {
+        "tour_id": 100001,
+        "title": "FIXTURE guided walk through the old town",
+        "abstract": "<p>FIXTURE abstract with <b>markup</b> &amp; an entity.</p>",
+        "overall_rating": 4.6,
+        "number_of_ratings": 321,
+        "pictures": [{ "id": 1, "url": "https://img-getyourguide-com.partner.gygtest.com/img/tour_img-1-[format_id].jpg", "ssl_url": "https://cdn.getyourguide.com/img/tour_img-1-[format_id].jpg", "verified": true, "copyright": "FIXTURE Photographer" }],
+        "price": { "values": { "amount": 25.5 }, "description": "per person" },
+        "durations": [{ "duration": 2.5, "unit": "hour" }],
+        "cancellation_policy": { "cancellable": true, "cancellation_fee_unit": "fixed", "cancellation_fee_value": 0, "cancellation_offset_minutes": 1440 },
+        "url": "https://www.getyourguide.com/lisbon-l42/fixture-guided-walk-t100001/?partner_id=FIXTURE&psrc=partner_api&currency=USD"
+      },
+      {
+        "tour_id": 100002,
+        "title": "FIXTURE minimal tour",
+        "price": { "values": { "amount": 80 }, "description": "per group up to 10 people" }
+      },
+      {
+        "tour_id": 100003,
+        "title": "FIXTURE tour with discounted price",
+        "abstract": "Short.",
+        "price": { "values": { "amount": 40, "special": { "original_price": 50, "savings": 20, "apps_only": false } }, "description": "individual" },
+        "durations": [{ "duration": 1, "unit": "day" }],
+        "url": "https://www.getyourguide.com/lisbon-l42/fixture-minimal-t100003/"
+      }
+    ]
+  }
+}
