@@ -6,7 +6,6 @@ import type { ProviderQuery } from "./types";
 export const MAX_TEXT_LENGTH = 60;
 const DESTINATION_IDS: ReadonlySet<string> = new Set(DESTINATIONS.map((d) => d.id));
 
-// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 export type ParsedQuery = { ok: true; query: ProviderQuery } | { ok: false; message: string };

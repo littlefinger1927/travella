@@ -5,7 +5,7 @@
  */
 
 export function createRateLimiter(opts: { limit: number; windowMs: number; maxKeys?: number; now: () => number }) {
-  const maxKeys = opts.maxKeys ?? 5000;
+  const maxKeys = opts.maxKeys ?? 1000;
   const hits = new Map<string, number[]>();
   return {
     /** Records a hit for `key` and says whether it is allowed. A refused hit is not recorded. */
@@ -24,6 +24,9 @@ export function createRateLimiter(opts: { limit: number; windowMs: number; maxKe
         if (oldest !== undefined) hits.delete(oldest);
       }
       return { allowed: true, retryAfterSeconds: 0 };
+    },
+    get size() {
+      return hits.size;
     },
   };
 }
