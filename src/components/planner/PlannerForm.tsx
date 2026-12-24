@@ -24,7 +24,7 @@ type Props = {
   onSubmit: () => void;
 };
 
-const INTEREST_OPTIONS: [Interest, string][] = [
+export const INTEREST_OPTIONS: [Interest, string][] = [
   ["food", "Food"],
   ["culture", "Culture"],
   ["nature", "Nature"],
@@ -34,7 +34,7 @@ const INTEREST_OPTIONS: [Interest, string][] = [
   ["shopping", "Shopping"],
   ["family", "Family"],
 ];
-const STYLE_OPTIONS: [Style, string, string][] = [
+export const STYLE_OPTIONS: [Style, string, string][] = [
   ["budget", "Budget", "Simple places and local food. Keeps costs low."],
   ["balanced", "Balanced", "Comfortable stays and a mix of treats."],
   ["premium", "Premium", "Nicer stays and more time saved."],
@@ -53,20 +53,20 @@ const DIETARY_OPTIONS: [Dietary, string][] = [
   ["gluten_free", "Gluten-free"],
   ["allergies", "Allergies"],
 ];
-const ACCESS_OPTIONS: [Accessibility, string][] = [
+export const ACCESS_OPTIONS: [Accessibility, string][] = [
   ["step_free", "Step-free access"],
   ["limited_walking", "Limited walking"],
   ["visual", "Visual needs"],
   ["hearing", "Hearing needs"],
 ];
 
-const tick = "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border-[1.5px] border-line bg-paper px-3.5 font-semibold has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-soft has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt";
+export const tick = "inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border-[1.5px] border-line bg-paper px-3.5 font-semibold has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-soft has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt";
 
-function toggle<T>(list: readonly T[], value: T): T[] {
+export function toggle<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
 }
 
-function Group({ legend, hint, children }: { legend: string; hint?: string; children: ReactNode }) {
+export function Group({ legend, hint, children }: { legend: string; hint?: string; children: ReactNode }) {
   return (
     <fieldset className="min-w-0">
       <legend className="text-[0.925rem] font-semibold">{legend}</legend>

@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { PlanResults } from "@/components/planner/PlanResults";
 import { PlannerForm } from "@/components/planner/PlannerForm";
 import { addDays } from "@/lib/dateOverlap";
 import { friendlyError } from "@/lib/friendlyError";
-import { generatePlans, INITIAL_FORM, redactPlanForSharing, STEP_TITLES, stepErrors, toPlannerInput, validatePlannerInput, type FormState, type PlannerInput, type PlannerResult, type TripPlan } from "@/lib/planner";
+import { finderFromQuery, generatePlans, INITIAL_FORM, redactPlanForSharing, STEP_TITLES, stepErrors, toPlannerInput, validatePlannerInput, type FormState, type PlannerInput, type PlannerResult, type TripPlan } from "@/lib/planner";
 import { savePlanProposals } from "@/lib/plannerApi";
 import { ensureGuestSession, messageOf } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -20,9 +20,13 @@ function sharingNote(f: FormState): string | null {
     : "Your food and access reminders are shown here only. They will not be saved to the trip.";
 }
 
-export default function PlanPage() {
+function PlanBuilder() {
   const router = useRouter();
-  const [form, setForm] = useState<FormState>(INITIAL_FORM);
+  const params = useSearchParams();
+  // A link from the destination finder can fill in the plain answers. Dietary and access answers are never in a link.
+  const [prefill] = useState(() => finderFromQuery(params));
+  const prefilled = Object.keys(prefill).length > 0;
+  const [form, setForm] = useState<FormState>(() => ({ ...INITIAL_FORM, ...prefill }));
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<{ input: PlannerInput; result: PlannerResult } | null>(null);
@@ -58,17 +62,16 @@ export default function PlanPage() {
     setResult({ input: valid.value, result: generatePlans(valid.value) });
   }
 
-  async function start(plan: TripPlan) {
+  async function start(plan: TripPlan, input: PlannerInput) {
     if (!result) return;
     setStartError(null);
     setTripLink(null);
-    const input = result.input;
     const trip = validateTripInput({
       name: plan.title.slice(0, 80),
       destination: plan.destination,
       startDate: input.startDate ?? "",
-      endDate: input.startDate ? addDays(input.startDate, input.nights) : "",
-      groupSize: String(input.people),
+      endDate: input.startDate ? addDays(input.startDate, plan.nights) : "",
+      groupSize: String(plan.people),
       displayName: name,
     });
     if (!trip.ok) {
@@ -112,10 +115,23 @@ export default function PlanPage() {
         <p className="mt-4 max-w-[34rem] text-lg text-ink-soft">
           Answer a few questions and get up to three plans with honest cost estimates and a day-by-day itinerary. No account needed.
         </p>
+        <p className="mt-2 text-sm text-ink-soft">
+          Not sure where to go?{" "}
+          <Link href="/destinations" className="font-semibold text-cobalt-deep underline underline-offset-2">
+            Find a destination first
+          </Link>
+          .
+        </p>
+        {prefilled && !result && (
+          <p role="status" className="mt-3 max-w-[34rem] rounded-xl bg-mist p-3 text-sm" data-testid="plan-prefilled">
+            We filled in your answers from the destination finder. Check them and change anything. Food and access needs are never carried over, so you will be asked about them again.
+          </p>
+        )}
       </div>
       <div className="mt-8">
         {result ? (
           <PlanResults
+            input={result.input}
             result={result.result}
             name={name}
             onName={setName}
@@ -123,7 +139,7 @@ export default function PlanPage() {
             error={startError}
             tripLink={tripLink}
             sharingNote={sharingNote(form)}
-            onStart={(p) => void start(p)}
+            onStart={(p, i) => void start(p, i)}
             onChange={() => {
               setResult(null);
               setStep(0);
@@ -145,5 +161,19 @@ export default function PlanPage() {
         </Link>
       </p>
     </main>
+  );
+}
+
+export default function PlanPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="page flex-1 py-10 text-ink-soft" role="status">
+          Loading the trip builder...
+        </main>
+      }
+    >
+      <PlanBuilder />
+    </Suspense>
   );
 }
