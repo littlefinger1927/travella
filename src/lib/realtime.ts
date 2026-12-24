@@ -23,6 +23,7 @@ export const DELETE_TABLES = [
   "settlements",
   "budget_items",
   "plan_proposals",
+  "plan_proposal_votes",
 ] as const;
 
 export function tripFilters(tripId: string): TableFilter[] {
@@ -41,6 +42,7 @@ export function tripFilters(tripId: string): TableFilter[] {
     byTrip("settlements"),
     byTrip("budget_items"),
     byTrip("plan_proposals"),
+    byTrip("plan_proposal_votes"),
   ];
 }
 

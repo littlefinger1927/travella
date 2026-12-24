@@ -138,6 +138,7 @@ describe.skipIf(!dockerAvailable)("opaque primary keys and trip_id columns", () 
       "expenses",
       "itinerary_items",
       "members",
+      "plan_proposal_votes",
       "plan_proposals",
       "proposal_votes",
       "proposals",
