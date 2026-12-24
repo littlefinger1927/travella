@@ -205,8 +205,8 @@ export function DayControls({ trip, day, dayItems, allItems, plans, isOrganizer,
             </button>
           </div>
 
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="lbl min-w-0 flex-1 sm:max-w-[22rem]">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+            <label className="lbl w-full min-w-0 sm:w-auto sm:flex-1 sm:max-w-[22rem]">
               Activity to replace
               <select
                 className="field"
