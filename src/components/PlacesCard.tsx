@@ -38,7 +38,7 @@ const RAIL: Record<Proposal["status"], string> = {
   rejected: "var(--chili)",
 };
 
-const KIND_LABEL: Record<Proposal["kind"], string> = { place: "Place", activity: "Activity", stay: "Stay" };
+const KIND_LABEL: Record<Proposal["kind"], string> = { place: "Place", activity: "Activity", stay: "Stay", destination: "Destination" };
 const STATUS_LABEL: Record<Proposal["status"], string> = {
   proposed: "Proposed",
   confirmed: "Confirmed",
@@ -46,7 +46,9 @@ const STATUS_LABEL: Record<Proposal["status"], string> = {
 };
 
 export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, exploreHref, onAddToItinerary }: Props) {
-  const { proposals, proposalVotes } = data;
+  // Destinations are decided in the Votes panel, not here.
+  const proposals = data.proposals.filter((p) => p.kind !== "destination");
+  const { proposalVotes } = data;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});

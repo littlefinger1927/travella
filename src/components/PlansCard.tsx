@@ -5,8 +5,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { friendlyError } from "@/lib/friendlyError";
 import { formatAmountInput, formatMoney, parseAmount } from "@/lib/money";
 import { itemDayFor } from "@/lib/planner";
-import { applyPlanProposal, dismissPlanProposal, purgeDismissedPlans, type PlanProposalRow, type PlansData } from "@/lib/plannerApi";
+import { applyPlanProposal, dismissPlanProposal, purgeDismissedPlans, votePlanProposal, type PlanProposalRow, type PlansData } from "@/lib/plannerApi";
 import { Avatar } from "./Avatar";
+import { VoteButtons } from "./VoteButtons";
+import { VoteSummary } from "./VoteSummary";
 import { PlanCardBoundary } from "./planner/PlanCardBoundary";
 import { PlanThumb } from "./planner/PlanPhoto";
 import { FitStatus, PlanAssumptions, PlanBreakdown, PlanItinerary, SampleNote } from "./planner/PlanParts";
@@ -200,6 +202,28 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
     );
   }
 
+  /** Everyone can vote on a plan that is still proposed; an applied plan shows its final tally read-only. */
+  function voteBlock(p: PlanProposalRow) {
+    const votes = plans.votes.filter((v) => v.plan_proposal_id === p.id);
+    const mine = votes.find((v) => v.member_id === me.id)?.vote;
+    return (
+      <div className="mt-4" data-testid="plan-votes">
+        <p className="font-semibold">{p.status === "applied" ? "Final tally" : "What the group thinks"}</p>
+        <VoteSummary votes={votes} members={members} />
+        {p.status === "proposed" && !readOnly && (
+          <div className="mt-3">
+            <VoteButtons
+              subject={p.title}
+              current={mine}
+              disabled={busy}
+              onVote={(v) => void run(() => votePlanProposal(p.id, v), "Could not save your vote. Please try again.")}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   function planRow(p: PlanProposalRow, plan: NonNullable<PlanProposalRow["plan"]>) {
     const savedBy = names.get(p.created_by) ?? "a member";
     const writtenNote = `From the plan "${p.title}" saved by ${savedBy} (sample estimate)`;
@@ -245,6 +269,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
           </details>
           <PlanItinerary plan={plan} writtenNote={writtenNote} />
         </div>
+        {voteBlock(p)}
         {p.status === "proposed" && !readOnly && (
           <div className="mt-4">
             {isOrganizer && !usdTrip && (

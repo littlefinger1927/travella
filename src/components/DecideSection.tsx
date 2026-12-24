@@ -14,6 +14,7 @@ import { ExpensesCard } from "./ExpensesCard";
 import { ItineraryCard, type ItineraryPrefill } from "./ItineraryCard";
 import { DatesCard } from "./DatesCard";
 import { PlacesCard } from "./PlacesCard";
+import { DecisionRoom } from "./DecisionRoom";
 import type { TripMember, TripSummary } from "./types";
 
 type Props = {
@@ -79,7 +80,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
         setData(next);
         setItems(nextItems);
         setMoney(nextMoney);
-        planIdsRef.current = new Set(nextPlans.proposals.map((p) => p.id));
+        planIdsRef.current = new Set([...nextPlans.proposals.map((p) => p.id), ...nextPlans.votes.map((v) => v.id)]);
         setBudget(nextBudget);
         setPlans(nextPlans);
         setFailed(false);
@@ -145,6 +146,16 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
         data={data}
         onChanged={reload}
         onTripChanged={onTripChanged}
+      />
+      <DecisionRoom
+        trip={trip}
+        members={members}
+        me={me}
+        isOrganizer={isOrganizer}
+        data={data}
+        plans={plans}
+        onChanged={reload}
+        exploreHref={exploreHref}
       />
       <PlacesCard
         trip={trip}
