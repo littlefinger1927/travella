@@ -9,7 +9,7 @@ import { formatMoney } from "../money";
 import { activityCost, effectiveAccommodation } from "./cost";
 import { buildPlan, type PlanExtras } from "./generate";
 import { activitiesFor } from "./sampleData";
-import { STYLES, type Accommodation, type PlannerInput, type Style, type TripPlan } from "./types";
+import { STYLES, type PlannerInput, type Style, type TripPlan } from "./types";
 
 export const MAX_SUGGESTIONS = 6;
 const usd = (minor: number) => formatMoney(minor, "USD");
