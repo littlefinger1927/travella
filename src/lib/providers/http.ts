@@ -5,7 +5,39 @@
 import type { ProviderResult } from "./types";
 
 export const DEFAULT_TIMEOUT_MS = 6000;
-export const MAX_BODY_CHARS = 2_000_000;
+export const MAX_BODY_BYTES = 2_000_000;
+
+/** Reads the body while counting bytes. Returns null as soon as the cap is passed (the reader is cancelled). */
+async function readBounded(response: Response, controller: AbortController): Promise<string | null> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    controller.abort();
+    return null;
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      controller.abort();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
 
 export async function requestJson(
   fetchFn: typeof fetch,
@@ -30,8 +62,8 @@ export async function requestJson(
       if (code === 429) return { status: "rate_limited" };
       if (code >= 500) return { status: "unavailable" };
       if (code < 200 || code >= 300) return { status: "bad_response" };
-      const text = await response.text();
-      if (text.length > MAX_BODY_CHARS) return { status: "bad_response" };
+      const text = await readBounded(response, controller);
+      if (text === null) return { status: "bad_response" };
       try {
         return { status: "ok", data: JSON.parse(text) as unknown };
       } catch {

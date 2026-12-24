@@ -32,6 +32,34 @@ describe("requestJson", () => {
     const big = JSON.stringify({ x: "y".repeat(2_100_000) });
     expect(await requestJson((async () => res(200, big)) as typeof fetch, "https://api.example/x", { method: "GET" }, { timeoutMs: 100 })).toEqual({ status: "bad_response" });
   });
+  it("stops reading a streamed body that passes the cap, with or without Content-Length", async () => {
+    for (const withLength of [false, true]) {
+      let pulled = 0;
+      let cancelled = false;
+      const stream = new ReadableStream<Uint8Array>({
+        pull(c) {
+          pulled++;
+          c.enqueue(new Uint8Array(500_000).fill(120));
+          if (pulled > 1000) c.close();
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      const headers: Record<string, string> = withLength ? { "content-length": "999999999" } : {};
+      const r = await requestJson((async () => new Response(stream, { status: 200, headers })) as typeof fetch, "https://api.example/x", { method: "GET" }, { timeoutMs: 1000 });
+      expect(r).toEqual({ status: "bad_response" });
+      expect(pulled).toBeLessThan(10);
+      if (!withLength) expect(cancelled).toBe(true);
+    }
+  });
+  it("rejects early on a too-large Content-Length without reading the body", async () => {
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({ pull(c) { pulled++; c.enqueue(new Uint8Array(10)); } });
+    const r = await requestJson((async () => new Response(stream, { status: 200, headers: { "content-length": "5000000" } })) as typeof fetch, "https://api.example/x", { method: "GET" }, { timeoutMs: 1000 });
+    expect(r).toEqual({ status: "bad_response" });
+    expect(pulled).toBeLessThan(3);
+  });
   it("maps a timeout to unavailable and does not retry (quota)", async () => {
     const fetchMock = vi.fn((_u: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))));
     const r = await requestJson(fetchMock as unknown as typeof fetch, "https://api.example/x", { method: "GET" }, { timeoutMs: 20 });
