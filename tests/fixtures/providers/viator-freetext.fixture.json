@@ -1,0 +1,42 @@
+{
+  "_fixture": "Hand-written to match the documented POST /search/freetext response (v2.0). Not real Viator data.",
+  "products": {
+    "totalCount": 3,
+    "results": [
+      {
+        "productCode": "900001P1",
+        "title": "FIXTURE sunset boat tour",
+        "description": "<p>FIXTURE description with <i>markup</i>.</p>",
+        "images": [
+          {
+            "imageSource": "SUPPLIER_PROVIDED",
+            "caption": "FIXTURE caption",
+            "isCover": true,
+            "variants": [
+              { "height": 100, "width": 100, "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-100x100/00/00/00/01.jpg" },
+              { "height": 320, "width": 480, "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-480x320/00/00/00/01.jpg" },
+              { "height": 480, "width": 720, "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/00/00/00/01.jpg" }
+            ]
+          }
+        ],
+        "reviews": { "sources": [{ "provider": "TRIPADVISOR", "totalCount": 12, "averageRating": 4.5 }], "totalReviews": 12, "combinedAverageRating": 4.5 },
+        "duration": { "fixedDurationInMinutes": 180 },
+        "confirmationType": "INSTANT",
+        "pricing": { "summary": { "fromPrice": 59.9, "fromPriceBeforeDiscount": 59.9 }, "currency": "EUR" },
+        "productUrl": "https://www.viator.com/tours/Lisbon/fixture-sunset-boat-tour/d538-900001P1?pid=FIXTURE&mcid=0&medium=api",
+        "flags": ["FREE_CANCELLATION"]
+      },
+      {
+        "productCode": "900002P2",
+        "title": "FIXTURE bare product",
+        "pricing": { "summary": { "fromPrice": 120 }, "currency": "USD" }
+      },
+      {
+        "productCode": "900003P3",
+        "title": "FIXTURE product with no price",
+        "description": "No pricing block at all.",
+        "flags": []
+      }
+    ]
+  }
+}

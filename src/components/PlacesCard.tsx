@@ -15,6 +15,7 @@ import {
 import { activityById, catalogLine } from "@/lib/explore";
 import { isWebLink } from "@/lib/itinerary";
 import { Avatar } from "./Avatar";
+import { BookingLinks } from "./BookingLinks";
 import { VoteButtons } from "./VoteButtons";
 import { VoteSummary } from "./VoteSummary";
 import type { TripMember, TripSummary } from "./types";
@@ -327,6 +328,10 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
           })}
         </ul>
       )}
+
+      <BookingLinks
+        activities={proposals.filter((p) => p.kind === "activity" && p.status === "confirmed" && p.activity_id).map((p) => ({ activityId: p.activity_id as string, title: p.title }))}
+      />
 
       {error && (
         <p role="alert" className="alert mt-4">
