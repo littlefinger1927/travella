@@ -1,0 +1,103 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { loadMyTrips, type MyTripsResult } from "@/lib/myTripsApi";
+import { MY_TRIPS_LIMIT, STATUS_TEXT, tripDatesText } from "@/lib/myTrips";
+
+export default function MyTripsPage() {
+  const [result, setResult] = useState<MyTripsResult | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadMyTrips()
+      .then((r) => {
+        if (active) setResult(r);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error("Could not load your trips", err);
+        setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  return (
+    <main className="page flex-1 pb-20">
+      <h1 className="display mt-2 text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">My Trips</h1>
+      <p className="mt-3 max-w-[34rem] text-ink-soft">The trips you are part of on this browser.</p>
+
+      {failed ? (
+        <div className="mt-8 max-w-xl">
+          <p role="alert" className="alert">We couldn&apos;t load your trips. Check your connection and try again.</p>
+          <button type="button" onClick={retry} className="btn btn-primary mt-4">
+            Retry
+          </button>
+        </div>
+      ) : !result ? (
+        <p className="mt-8 text-ink-soft" role="status">
+          Loading your trips...
+        </p>
+      ) : result.trips.length === 0 ? (
+        <div className="panel mt-8 max-w-xl" data-testid="my-trips-empty">
+          <h2 className="display text-2xl">No trips yet</h2>
+          <p className="mt-2 text-ink-soft">
+            Trips you start or join show up here. They live in this browser, so if you joined from a friend&apos;s invite
+            link on another device, open that link again.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link href="/plan" className="btn btn-primary">
+              Plan a trip
+            </Link>
+            <Link href="/trips/new" className="btn btn-quiet">
+              Start a trip
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <>
+          <ul className="mt-8 flex max-w-3xl flex-col gap-3" data-testid="my-trips-list">
+            {result.trips.map((t) => (
+              <li key={t.id}>
+                <Link
+                  href={`/trips/${t.id}`}
+                  data-testid="my-trip"
+                  className="panel block no-underline transition-colors hover:border-[var(--line-strong)]"
+                >
+                  <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <span className="display text-xl">{t.name}</span>
+                    <span className="chip">{STATUS_TEXT[t.status]}</span>
+                  </span>
+                  <span className="mt-1 block text-ink-soft">
+                    {t.destination ? `${t.destination} · ` : ""}
+                    {tripDatesText(t)}
+                  </span>
+                  <span className="tnum mt-1 block text-sm text-ink-soft">
+                    {t.memberCount} {t.memberCount === 1 ? "person" : "people"} · You are {t.role === "organizer" ? "the organizer" : "a member"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {result.truncated && (
+            <p className="note mt-4 max-w-3xl">Showing your {MY_TRIPS_LIMIT} most recent trips.</p>
+          )}
+        </>
+      )}
+
+      <p className="mt-10 max-w-[34rem] text-sm text-ink-soft">
+        There are no accounts yet. Your trips are tied to this browser session, so clearing this site&apos;s data means
+        you lose access to them here, and nothing can bring them back. An invite link lets you join again, but as a new
+        member, not as the person you were. Keep each trip&apos;s invite link somewhere safe.
+      </p>
+    </main>
+  );
+}

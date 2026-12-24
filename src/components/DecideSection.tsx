@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadDecideData, type DecideData } from "@/lib/decide";
 import { useTripRealtime } from "@/lib/realtime";
 import type { ItineraryItem } from "@/lib/itinerary";
@@ -15,6 +16,10 @@ import { ItineraryCard, type ItineraryPrefill } from "./ItineraryCard";
 import { DatesCard } from "./DatesCard";
 import { PlacesCard } from "./PlacesCard";
 import { DecisionRoom } from "./DecisionRoom";
+import { BookingLinks } from "./BookingLinks";
+import { TripTabs } from "./TripTabs";
+import { buildRoomItems, groupOpenItems } from "@/lib/decisionRoom";
+import { panelDomId, tabDomId, type TripTab } from "@/lib/tripTabs";
 import type { TripMember, TripSummary } from "./types";
 
 type Props = {
@@ -24,9 +29,15 @@ type Props = {
   isOrganizer: boolean;
   /** Ask the trip page to reload the trip and member list. */
   onTripChanged: () => void;
+  /** The active tab, from the page address. */
+  tab: TripTab;
+  onTabChange: (tab: TripTab) => void;
+  /** Overview only: a note above the dates, and the side column (who is in, invite). */
+  overviewTop?: ReactNode;
+  overviewAside?: ReactNode;
 };
 
-export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }: Props) {
+export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, tab, onTabChange, overviewTop, overviewAside }: Props) {
   const [data, setData] = useState<DecideData | null>(null);
   const [items, setItems] = useState<ItineraryItem[]>([]);
   const [money, setMoney] = useState<MoneyData>({ expenses: [], settlements: [] });
@@ -109,107 +120,163 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
   const appliedDestination = plans.proposals.find((p) => p.status === "applied" && p.plan)?.plan?.destinationId ?? null;
   const exploreHref = `/explore?trip=${encodeURIComponent(tripId)}${appliedDestination ? `&destination=${encodeURIComponent(appliedDestination)}` : ""}`;
 
+  const counts = useMemo(() => {
+    if (!data) return {};
+    const open = groupOpenItems(buildRoomItems(data.proposals, data.proposalVotes, plans.proposals, plans.votes)).reduce((n, g) => n + g.items.length, 0);
+    return { votes: { n: open, noun: "open" }, itinerary: { n: items.length, noun: items.length === 1 ? "item" : "items" } };
+  }, [data, plans, items]);
+
+  // Everything is loaded once here and kept while you move between tabs; a tab only chooses what to show.
+  // Inactive tabs are not rendered, so a half-typed form in another tab is not kept.
+  let body: ReactNode;
   if (failed && !data) {
-    return (
+    body = (
       <section>
-        <p role="alert" className="alert">We couldn&apos;t load the polls. Check your connection and try again.</p>
+        <p role="alert" className="alert">We couldn&apos;t load this section. Check your connection and try again.</p>
         <button type="button" onClick={() => void reload()} className="btn btn-primary mt-3">
           Retry
         </button>
       </section>
     );
-  }
-  if (!data) {
-    return (
+  } else if (!data) {
+    body = (
       <p className="text-ink-soft" role="status">
         Loading dates and places...
       </p>
     );
+  } else {
+    body = (
+      <div className="flex flex-col gap-14">
+        {failed && (
+          <p role="alert" className="note">
+            Could not refresh the latest changes. What you see may be out of date.{" "}
+            <button type="button" onClick={() => void reload()} className="font-semibold underline underline-offset-2">
+              Try again
+            </button>
+          </p>
+        )}
+        {tab === "overview" && (
+          <DatesCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} data={data} onChanged={reload} onTripChanged={onTripChanged} />
+        )}
+        {tab === "itinerary" && (
+          <>
+            <ItineraryCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} items={items} prefill={prefill} plans={plans} onChanged={reload} />
+            <PlansCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} plans={plans} onChanged={reload} onTripChanged={onTripChanged} />
+          </>
+        )}
+        {tab === "activities" && (
+          <PlacesCard
+            trip={trip}
+            members={members}
+            me={me}
+            isOrganizer={isOrganizer}
+            data={data}
+            onChanged={reload}
+            exploreHref={exploreHref}
+            onAddToItinerary={
+              itineraryOpen
+                ? (p) => {
+                    setPrefill((prev) => ({ title: p.title, url: p.url, nonce: (prev?.nonce ?? 0) + 1 }));
+                    onTabChange("itinerary");
+                  }
+                : undefined
+            }
+          />
+        )}
+        {tab === "votes" && (
+          <DecisionRoom
+            trip={trip}
+            members={members}
+            me={me}
+            isOrganizer={isOrganizer}
+            data={data}
+            plans={plans}
+            onChanged={reload}
+            exploreHref={exploreHref}
+            plansHref={`/trips/${trip.id}?tab=itinerary#plans-heading`}
+          />
+        )}
+        {tab === "budget" && (
+          <>
+            <BudgetCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} budget={budget} money={money} onChanged={reload} onTripChanged={onTripChanged} />
+            <ExpensesCard
+              trip={trip}
+              members={members}
+              me={me}
+              isOrganizer={isOrganizer}
+              money={money}
+              onChanged={reload}
+              onTripChanged={onTripChanged}
+              budgetLocked={trip.budget_minor !== null || budget.items.length > 0}
+            />
+          </>
+        )}
+        {tab === "bookings" && <BookingsPanel proposals={data.proposals} exploreHref={exploreHref} votesHref={`/trips/${trip.id}?tab=votes`} />}
+      </div>
+    );
   }
 
   return (
-    <div className="flex flex-col gap-14">
-      <h2 className="sr-only">Decide together</h2>
-      {failed && (
-        <p role="alert" className="note">
-          Could not refresh the latest changes. What you see may be out of date.{" "}
-          <button type="button" onClick={() => void reload()} className="font-semibold underline underline-offset-2">
-            Try again
-          </button>
+    <>
+      <TripTabs tab={tab} onSelect={onTabChange} counts={counts} />
+      <div role="tabpanel" id={panelDomId(tab)} aria-labelledby={tabDomId(tab)} tabIndex={-1} className="outline-none">
+        {tab === "overview" ? (
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-14">
+            <div className="flex min-w-0 flex-col gap-8">
+              {overviewTop}
+              {body}
+            </div>
+            <aside aria-label="People and invite" className="order-first flex flex-col gap-5 lg:sticky lg:top-6 lg:order-last">
+              {overviewAside}
+            </aside>
+          </div>
+        ) : (
+          body
+        )}
+      </div>
+    </>
+  );
+}
+
+function BookingsPanel({ proposals, exploreHref, votesHref }: { proposals: DecideData["proposals"]; exploreHref: string; votesHref: string }) {
+  const confirmed = proposals.filter((p) => p.kind === "activity" && p.status === "confirmed");
+  return (
+    <section aria-labelledby="bookings-heading">
+      <div className="border-b-2 border-ink pb-2">
+        <h2 id="bookings-heading" className="display text-3xl">
+          Bookings
+        </h2>
+      </div>
+      {confirmed.length === 0 ? (
+        <p className="mt-4 max-w-[40rem] text-ink-soft" data-testid="bookings-empty">
+          Nothing is confirmed yet. Once the organizer confirms an activity in{" "}
+          <Link href={votesHref} className="font-semibold text-cobalt-deep underline underline-offset-2">
+            Votes
+          </Link>
+          , it shows up here. You can{" "}
+          <Link href={exploreHref} className="font-semibold text-cobalt-deep underline underline-offset-2">
+            find activities
+          </Link>{" "}
+          to suggest. Booking links appear here when a booking partner is connected.
         </p>
+      ) : (
+        <>
+          <h3 className="display mt-4 text-lg">Confirmed activities</h3>
+          <ul className="mt-2 flex flex-col gap-1" data-testid="confirmed-activities">
+            {confirmed.map((p) => (
+              <li key={p.id} className="flex items-center gap-2">
+                <span className="chip chip-confirmed">
+                  <span aria-hidden>✓</span> Confirmed
+                </span>
+                <span className="font-semibold">{p.title}</span>
+              </li>
+            ))}
+          </ul>
+          <BookingLinks
+            activities={confirmed.filter((p) => p.activity_id).map((p) => ({ activityId: p.activity_id as string, title: p.title }))}
+          />
+        </>
       )}
-      <DatesCard
-        trip={trip}
-        members={members}
-        me={me}
-        isOrganizer={isOrganizer}
-        data={data}
-        onChanged={reload}
-        onTripChanged={onTripChanged}
-      />
-      <DecisionRoom
-        trip={trip}
-        members={members}
-        me={me}
-        isOrganizer={isOrganizer}
-        data={data}
-        plans={plans}
-        onChanged={reload}
-        exploreHref={exploreHref}
-      />
-      <PlacesCard
-        trip={trip}
-        members={members}
-        me={me}
-        isOrganizer={isOrganizer}
-        data={data}
-        onChanged={reload}
-        exploreHref={exploreHref}
-        onAddToItinerary={
-          itineraryOpen
-            ? (p) => setPrefill((prev) => ({ title: p.title, url: p.url, nonce: (prev?.nonce ?? 0) + 1 }))
-            : undefined
-        }
-      />
-      <ItineraryCard
-        trip={trip}
-        members={members}
-        me={me}
-        isOrganizer={isOrganizer}
-        items={items}
-        prefill={prefill}
-        plans={plans}
-        onChanged={reload}
-      />
-      <BudgetCard
-        trip={trip}
-        members={members}
-        me={me}
-        isOrganizer={isOrganizer}
-        budget={budget}
-        money={money}
-        onChanged={reload}
-        onTripChanged={onTripChanged}
-      />
-      <PlansCard
-        trip={trip}
-        members={members}
-        me={me}
-        isOrganizer={isOrganizer}
-        plans={plans}
-        onChanged={reload}
-        onTripChanged={onTripChanged}
-      />
-      <ExpensesCard
-        trip={trip}
-        members={members}
-        me={me}
-        isOrganizer={isOrganizer}
-        money={money}
-        onChanged={reload}
-        onTripChanged={onTripChanged}
-        budgetLocked={trip.budget_minor !== null || budget.items.length > 0}
-      />
-    </div>
+    </section>
   );
 }
