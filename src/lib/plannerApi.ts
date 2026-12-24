@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { parsePlan, type PlannerInput, type TripPlan } from "./planner";
+import type { Vote } from "./tally";
 
 export type PlanStatus = "proposed" | "applied" | "dismissed";
 
@@ -17,13 +18,17 @@ export type PlanProposalRow = {
   applied_at: string | null;
 };
 
+export type PlanVote = { id: string; plan_proposal_id: string; member_id: string; vote: Vote };
+
 export type PlansData = {
   proposals: PlanProposalRow[];
+  /** Every member's vote on every plan (members can read each other's votes). */
+  votes: PlanVote[];
   /** Whether planner answers are saved for this trip (informational only; they never drive a write). */
   hasPreferences: boolean;
 };
 
-export const EMPTY_PLANS: PlansData = { proposals: [], hasPreferences: false };
+export const EMPTY_PLANS: PlansData = { proposals: [], votes: [], hasPreferences: false };
 
 export type ApplyResult = {
   budget_items_added: number;
@@ -33,7 +38,7 @@ export type ApplyResult = {
 };
 
 export async function loadPlans(tripId: string): Promise<PlansData> {
-  const [proposals, prefs] = await Promise.all([
+  const [proposals, prefs, votes] = await Promise.all([
     supabase
       .from("plan_proposals")
       .select("id, trip_id, title, destination, payload, total_minor, status, created_by, created_at, applied_at")
@@ -41,14 +46,17 @@ export async function loadPlans(tripId: string): Promise<PlansData> {
       .order("created_at")
       .order("id"),
     supabase.from("trip_preferences").select("id").eq("trip_id", tripId).maybeSingle(),
+    supabase.from("plan_proposal_votes").select("id, plan_proposal_id, member_id, vote").eq("trip_id", tripId),
   ]);
   if (proposals.error) throw proposals.error;
   if (prefs.error) throw prefs.error;
+  if (votes.error) throw votes.error;
   return {
     proposals: (proposals.data ?? []).map((row) => {
       const { payload, ...rest } = row;
       return { ...rest, total_minor: Number(row.total_minor), plan: row.status === "dismissed" ? null : parsePlan(payload, row.id) } as PlanProposalRow;
     }),
+    votes: (votes.data ?? []) as PlanVote[],
     hasPreferences: !!prefs.data,
   };
 }
@@ -74,6 +82,9 @@ export function preferencesPayload(input: PlannerInput) {
 
 export const savePlanProposals = (trip: string, input: PlannerInput, plans: TripPlan[]) =>
   call("save_plan_proposals", { p_trip: trip, p_preferences: preferencesPayload(input), p_plans: plans }) as Promise<string[]>;
+
+/** Any member: Interested, Maybe or Skip on a plan that is still proposed. Changing it is allowed. */
+export const votePlanProposal = (plan: string, vote: Vote) => call("vote_plan_proposal", { p_plan: plan, p_vote: vote });
 
 export const dismissPlanProposal = (proposal: string) => call("dismiss_plan_proposal", { p_proposal: proposal });
 

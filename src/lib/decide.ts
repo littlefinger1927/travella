@@ -17,7 +17,7 @@ export type DateOption = { id: string; start_date: string; end_date: string; cre
 export type OptionVote = { id?: string; option_id: string; member_id: string; vote: Vote };
 export type Proposal = {
   id: string;
-  kind: "place" | "activity" | "stay";
+  kind: "place" | "activity" | "stay" | "destination";
   title: string;
   url: string | null;
   note: string | null;
@@ -25,6 +25,9 @@ export type Proposal = {
   proposed_by: string;
   /** Set when it was suggested from the Explore page (a sample catalog activity). */
   activity_id?: string | null;
+  /** Set for a destination proposal (a sample catalog destination); its title comes from the server. */
+  destination_id?: string | null;
+  created_at?: string;
 };
 export type ProposalVote = { id?: string; proposal_id: string; member_id: string; vote: Vote; note: string | null };
 
@@ -124,3 +127,6 @@ export const decideProposal = (proposal: string, status: Proposal["status"]) =>
   call("decide_proposal", { p_proposal: proposal, p_status: status });
 export const deleteDateOption = (option: string) => call("delete_date_option", { p_option: option });
 export const deleteProposal = (proposal: string) => call("delete_proposal", { p_proposal: proposal });
+/** Any member: suggests one of the sample destinations. The title is taken from the server's catalog. */
+export const suggestDestination = (trip: string, destinationId: string) =>
+  call("suggest_destination", { p_trip: trip, p_destination_id: destinationId }) as Promise<string>;

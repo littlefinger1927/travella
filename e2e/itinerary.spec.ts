@@ -100,7 +100,7 @@ test("a confirmed proposal can be added to the itinerary in one click", async ({
   await org.page.getByLabel("Link (optional)").fill("https://example.com/lello");
   await org.page.getByRole("button", { name: "Propose" }).click();
   await expect(org.page.getByRole("button", { name: "Add to itinerary: Livraria Lello" })).toHaveCount(0);
-  await org.page.getByRole("button", { name: "Confirm Livraria Lello" }).click();
+  await org.page.getByRole("region", { name: "Places and activities" }).getByRole("button", { name: "Confirm Livraria Lello" }).click();
   await org.page.getByRole("button", { name: "Add to itinerary: Livraria Lello" }).click();
 
   const plan = org.page.getByRole("region", { name: "Itinerary", exact: true });
