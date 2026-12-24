@@ -218,3 +218,33 @@ describe("dates", () => {
     }
   });
 });
+
+describe("optimizer levers", () => {
+  it("change nothing by default", () => {
+    expect(JSON.stringify(buildItinerary(params({ dropActivityIds: [], preferFree: false })))).toBe(JSON.stringify(buildItinerary(params())));
+  });
+
+  it("dropActivityIds leaves that activity out, keeps its slot as free time and never reuses it", () => {
+    const base = buildItinerary(params({ nights: 5 }));
+    const victim = base.activities.find((a) => a.priceMinor > 0)!;
+    const out = buildItinerary(params({ nights: 5, dropActivityIds: [victim.id] }));
+    expect(out.activities.map((a) => a.id)).not.toContain(victim.id);
+    expect(out.items.some((i) => i.activityId === victim.id)).toBe(false);
+    expect(out.activities).toHaveLength(base.activities.length - 1);
+    // Every other activity is exactly where it was.
+    expect(out.items.filter((i) => i.kind === "activity").map((i) => i.activityId)).toEqual(
+      base.items.filter((i) => i.kind === "activity" && i.activityId !== victim.id).map((i) => i.activityId),
+    );
+    // The itinerary does not claim the pool ran short just because one was dropped.
+    expect(out.assumptions).toEqual(base.assumptions);
+  });
+
+  it("preferFree chooses free activities first within the matching interests, without repeating", () => {
+    const base = buildItinerary(params({ nights: 6 }));
+    const free = buildItinerary(params({ nights: 6, preferFree: true }));
+    const cost = (xs: { priceMinor: number }[]) => xs.reduce((s, a) => s + a.priceMinor, 0);
+    expect(cost(free.activities)).toBeLessThanOrEqual(cost(base.activities));
+    expect(new Set(free.activities.map((a) => a.id)).size).toBe(free.activities.length);
+    for (const a of free.activities) expect(isActivityEligible(a, 4)).toBe(true);
+  });
+});

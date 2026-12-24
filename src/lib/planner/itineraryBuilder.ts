@@ -24,6 +24,13 @@ export type BuildParams = {
   dietary: readonly Dietary[];
   accessibility: readonly Accessibility[];
   pacing: Pacing;
+  /**
+   * Budget optimizer levers (both off by default, so ordinary plans are unchanged).
+   * `dropActivityIds`: those activities are not scheduled (their slot becomes honest free time).
+   * `preferFree`: within the activities that match the interests, free ones are chosen first.
+   */
+  dropActivityIds?: readonly string[];
+  preferFree?: boolean;
 };
 
 export type BuildResult = { items: ItineraryItem[]; activities: Activity[]; assumptions: string[] };
@@ -66,9 +73,15 @@ export function buildItinerary(p: BuildParams): BuildResult {
     .filter((a) => !stepFree || a.accessibility.stepFree)
     .filter((a) => !limited || a.accessibility.limitedWalking);
   const matched = (a: Activity) => (p.interests.includes(a.category) ? 1 : 0);
+  const freeFirst = (a: Activity) => (p.preferFree && a.priceMinor === 0 ? 1 : 0);
   const pool = [...eligible].sort(
-    (a, b) => matched(b) - matched(a) || p.destination.interests[b.category] - p.destination.interests[a.category] || (a.id < b.id ? -1 : 1),
+    (a, b) =>
+      matched(b) - matched(a) ||
+      freeFirst(b) - freeFirst(a) ||
+      p.destination.interests[b.category] - p.destination.interests[a.category] ||
+      (a.id < b.id ? -1 : 1),
   );
+  const dropped = new Set(p.dropActivityIds ?? []);
   const used = new Set<string>();
   const chosen: Activity[] = [];
   const take = (times: TimeOfDay[]): Activity | null => {
@@ -77,7 +90,8 @@ export function buildItinerary(p: BuildParams): BuildResult {
       if (a) {
         used.add(a.id);
         chosen.push(a);
-        return a;
+        // A dropped activity still holds its slot (and is never reused), but is not scheduled.
+        return dropped.has(a.id) ? null : a;
       }
     }
     return null;
@@ -150,7 +164,7 @@ export function buildItinerary(p: BuildParams): BuildResult {
   if (p.accessibility.includes("visual") || p.accessibility.includes("hearing")) {
     assumptions.push("We can't filter sample activities for visual or hearing needs. Please check each place yourself.");
   }
-  return { items, activities: chosen, assumptions };
+  return { items, activities: chosen.filter((a) => !dropped.has(a.id)), assumptions };
 }
 
 function rank(i: ItineraryItem): number {

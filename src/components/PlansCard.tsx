@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { friendlyError } from "@/lib/friendlyError";
 import { formatAmountInput, formatMoney, parseAmount } from "@/lib/money";
-import { itemDayFor } from "@/lib/planner";
+import { itemDayFor, type CompareVotes, type TripPlan } from "@/lib/planner";
 import { applyPlanProposal, dismissPlanProposal, purgeDismissedPlans, votePlanProposal, type PlanProposalRow, type PlansData } from "@/lib/plannerApi";
 import { Avatar } from "./Avatar";
 import { VoteButtons } from "./VoteButtons";
 import { VoteSummary } from "./VoteSummary";
 import { PlanCardBoundary } from "./planner/PlanCardBoundary";
+import { CompareBar, PlanCompare } from "./planner/PlanCompare";
+import { useCompareSelection } from "./planner/useCompareSelection";
 import { PlanThumb } from "./planner/PlanPhoto";
 import { FitStatus, PlanAssumptions, PlanBreakdown, PlanItinerary, SampleNote } from "./planner/PlanParts";
 import type { TripMember, TripSummary } from "./types";
@@ -43,6 +45,8 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
   const [dismissing, setDismissing] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const compare = useCompareSelection();
+  const [comparing, setComparing] = useState(false);
 
   const noBudget = trip.budget_minor === null;
   const usdTrip = trip.currency === "USD";
@@ -50,6 +54,15 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
   // Dismissed plans keep an empty stub row on the server (for the per-member cap); they are never shown as plans.
   const visible = plans.proposals.filter((p) => p.status !== "dismissed");
   const dismissedCount = plans.proposals.length - visible.length;
+  // Only readable plans that are still proposed can be compared (applied and unreadable ones cannot).
+  const comparable = new Map<string, TripPlan>();
+  for (const p of visible) if (p.plan && p.status === "proposed") comparable.set(p.id, p.plan);
+  const picked = compare.selected.map((id) => comparable.get(id)).filter((x): x is TripPlan => !!x);
+  const compareVotes: CompareVotes = {};
+  for (const id of comparable.keys()) {
+    const v = plans.votes.filter((x) => x.plan_proposal_id === id);
+    compareVotes[id] = { up: v.filter((x) => x.vote === "up").length, maybe: v.filter((x) => x.vote === "maybe").length, down: v.filter((x) => x.vote === "down").length };
+  }
 
   async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
     setError(null);
@@ -258,6 +271,21 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
           </span>
           {p.status === "proposed" && <FitStatus plan={plan} />}
         </div>
+        {p.status === "proposed" && (
+          <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2.5 font-semibold">
+            <input
+              type="checkbox"
+              checked={compare.selected.includes(p.id)}
+              onChange={() => {
+                compare.keepOnly(new Set(comparable.keys()));
+                compare.toggle(p.id);
+              }}
+              aria-label={`Compare ${p.title}`}
+              className="size-5 accent-cobalt"
+            />
+            Compare
+          </label>
+        )}
         <div className="mt-3 flex flex-col gap-4">
           <details>
             <summary className="cursor-pointer font-semibold text-cobalt-deep underline-offset-2 hover:underline">Costs and assumptions</summary>
@@ -318,6 +346,11 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
           {notice}
         </p>
       )}
+      {comparing && picked.length >= 2 && (
+        <div className="mt-4">
+          <PlanCompare plans={picked} votes={compareVotes} onClose={() => setComparing(false)} headingId="trip-compare-heading" />
+        </div>
+      )}
       {visible.length === 0 ? (
         <p className="mt-4 text-ink-soft">No plans yet. Answer a few questions in the trip builder to get ideas.</p>
       ) : (
@@ -328,6 +361,17 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
             </li>
           ))}
         </ul>
+      )}
+      {comparable.size >= 2 && (
+        <CompareBar
+          count={picked.length}
+          message={compare.message}
+          onOpen={() => setComparing(true)}
+          onClear={() => {
+            compare.clear();
+            setComparing(false);
+          }}
+        />
       )}
       {isOrganizer && !readOnly && dismissedCount > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
