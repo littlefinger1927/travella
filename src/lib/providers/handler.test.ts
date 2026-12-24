@@ -13,6 +13,7 @@ function deps(over: Partial<HandlerDeps> = {}): HandlerDeps {
     now: () => NOW,
     clientLimiter: createRateLimiter({ limit: 3, windowMs: 60_000, now }),
     globalLimiter: createRateLimiter({ limit: 100, windowMs: 60_000, now }),
+    unknownLimiter: createRateLimiter({ limit: 30, windowMs: 60_000, now }),
     cache: createTtlCache<ProviderResult<ProviderActivity[]>>({ ttlMs: 600_000, now }),
     ...over,
   };
@@ -98,6 +99,25 @@ describe("handleSearch", () => {
     expect((await handleSearch(get("destination=bali"), d)).status).toBe(200);
     expect((await handleSearch(get("destination=tokyo"), d)).status).toBe(429);
     expect((await handleSearch(get("destination=lisbon"), d)).status).toBe(200); // hits are still served
+  });
+  it("unknown callers cannot exhaust the global allowance; known clients and cache hits are unaffected", async () => {
+    const now = () => NOW.getTime();
+    const globalLimiter = createRateLimiter({ limit: 10, windowMs: 60_000, now });
+    const f = vi.fn(async () => new Response(JSON.stringify(gygFixture), { status: 200 }));
+    const d = deps({ env: { GETYOURGUIDE_API_TOKEN: "tok-1234567890", TRUSTED_PROXY_HOPS: "1" }, fetch: f as unknown as typeof fetch, globalLimiter, unknownLimiter: createRateLimiter({ limit: 2, windowMs: 60_000, now }) });
+    const unknown = (dest: string) => handleSearch(get(`destination=${dest}`), d); // no forwarded address: proxy bypass
+    const known = (dest: string, ip: string) => handleSearch(get(`destination=${dest}`, { "x-forwarded-for": ip }), d);
+    expect((await unknown("lisbon")).status).toBe(200);
+    expect((await unknown("bali")).status).toBe(200);
+    expect((await unknown("tokyo")).status).toBe(429); // the unknown bucket (2) is spent
+    expect((await unknown("lisbon")).status).toBe(200); // cache hit: free
+    expect((await unknown("lisbon")).status).toBe(200);
+    expect((await known("tokyo", "8.8.8.8")).status).toBe(200); // known clients still get real calls
+    expect(f).toHaveBeenCalledTimes(3);
+    // Unknown misses used 2 of the 10 shared calls; the refused one used none.
+    let left = 0;
+    while (globalLimiter.take("all").allowed) left++;
+    expect(left).toBe(7);
   });
   it("derives the client key from the right when hops are configured", () => {
     const h = new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4, 5.6.7.8" });

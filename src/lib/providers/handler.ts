@@ -16,6 +16,8 @@ export type HandlerDeps = {
   now: () => Date;
   clientLimiter: Limiter;
   globalLimiter: Limiter;
+  /** Cache misses from callers with no trustworthy identity. Its limit must be well below the global one. */
+  unknownLimiter: Limiter;
   cache: ResultCache;
 };
 
@@ -73,11 +75,11 @@ export function clientKey(headers: Headers, hops = 0): string | null {
   return entry ? ipBucket(entry) : null;
 }
 
-let warned = false;
-function warnOnce(env: Env, hops: number) {
-  if (warned || hops > 0 || env.NODE_ENV !== "production") return;
-  warned = true;
-  console.warn("TRUSTED_PROXY_HOPS is not set to a valid number, so searches are limited only by the shared allowance. See docs/PROVIDERS.md.");
+const warned = new Set<string>();
+function warnOnce(id: string, message: string) {
+  if (warned.has(id)) return;
+  warned.add(id);
+  console.warn(message); // never includes header values or keys
 }
 
 export async function handleSearch(request: Request, deps: HandlerDeps): Promise<Response> {
@@ -88,10 +90,14 @@ export async function handleSearch(request: Request, deps: HandlerDeps): Promise
 
   // The client's own allowance first: a refused client never touches the shared allowance.
   const hops = trustedHops(deps.env);
-  warnOnce(deps.env, hops);
-  // With no trustworthy identity there is no per-client limit (callers would only lock each other out);
-  // the shared allowance, charged on cache misses, is the protection.
   const key = clientKey(request.headers, hops);
+  const production = deps.env.NODE_ENV === "production";
+  if (production && hops === 0 && getProviders().some((p) => p.isConfigured(deps.env))) {
+    warnOnce("hops", "TRUSTED_PROXY_HOPS is missing or invalid, so every caller is treated as unknown and shares a strict allowance. See docs/PROVIDERS.md.");
+  }
+  if (production && hops > 0 && key === null) {
+    warnOnce("entry", "TRUSTED_PROXY_HOPS is set but the forwarded address was missing or invalid: a misconfiguration or a request that bypassed the proxy. Treating the caller as unknown.");
+  }
   if (key) {
     const client = deps.clientLimiter.take(key);
     if (!client.allowed) return tooMany(client.retryAfterSeconds);
@@ -100,6 +106,11 @@ export async function handleSearch(request: Request, deps: HandlerDeps): Promise
   // The shared allowance protects the partner quota, so only a real provider call (a cache miss) is charged.
   const needsCall = getProviders().some((p) => p.isConfigured(deps.env) && !deps.cache.get(cacheKey(p.id, parsed.query)));
   if (needsCall) {
+    // Callers with no trustworthy identity share a strict bucket, so they can never use the whole shared allowance.
+    if (key === null) {
+      const unknown = deps.unknownLimiter.take("unknown");
+      if (!unknown.allowed) return tooMany(unknown.retryAfterSeconds);
+    }
     const global = deps.globalLimiter.take("all");
     if (!global.allowed) return tooMany(global.retryAfterSeconds);
   }

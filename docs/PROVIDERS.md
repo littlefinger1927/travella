@@ -16,7 +16,7 @@ Status: **the adapters are NOT verified against the live APIs.** This project ha
 | `GETYOURGUIDE_API_TOKEN` | Sent as the `X-ACCESS-TOKEN` header. |
 | `VIATOR_API_KEY` | Sent as the `exp-api-key` header. |
 | `VIATOR_USE_SANDBOX` | `true` uses `api.sandbox.viator.com`. Viator's docs say all testing must be in sandbox. Links from the sandbox are not on the link allow-list, so they are dropped. |
-| `TRUSTED_PROXY_HOPS` | Trusted proxies in front of the app, for rate limiting. 0 or empty ignores `X-Forwarded-For` (no per-client limit, shared allowance only). N takes the entry N from the right; it must be a valid IP address. |
+| `TRUSTED_PROXY_HOPS` | Trusted proxies in front of the app, for rate limiting. 0 or empty ignores `X-Forwarded-For` (every caller is "unknown": a shared strict bucket). N takes the entry N from the right; it must be a valid IP address. |
 
 There is no partner-id variable: see "Affiliate tracking" below. Never use `NEXT_PUBLIC_` for any of these.
 
@@ -53,7 +53,7 @@ read -rs GYG; curl -s -H "X-ACCESS-TOKEN: $GYG" "https://api.getyourguide.com/1/
 ## Known limitations
 
 - Unverified adapters (above).
-- The rate limiter and cache are in memory, per server instance. Production with more than one instance needs a shared limiter. With `TRUSTED_PROXY_HOPS` at 0 there is no per-client limit (a spoofable header is never trusted and callers would only lock each other out); only the shared allowance of 120 real provider calls a minute per instance applies, charged on cache misses. With it set, each client address (IPv6 by /64) gets 20 searches a minute. The app logs one warning in production when it is unset.
+- The rate limiter and cache are in memory, per server instance. Production with more than one instance needs a shared limiter. Real provider calls (cache misses) are limited to 120 a minute per instance. With `TRUSTED_PROXY_HOPS` set, each client address (IPv6 by /64) also gets 20 searches a minute. Callers with no trustworthy identity (the variable unset, or set but the forwarded address is missing or not a valid IP) share one stricter bucket of 20 cache misses a minute, so they can never use the whole shared allowance (cache hits are always free). In production the app logs one warning if a partner is configured and the variable is unset, and one if it is set but the address is missing or invalid (a misconfiguration or a request that bypassed the proxy). It never fails to start.
 - No currency conversion: provider prices are shown in the currency returned (we request USD) and never feed trip budgets.
 - Provider items cannot be added or suggested to a trip yet, so server-side price truth is untouched. Follow-up work.
 - No stored provider links, so `BookingLinks` is empty until something stores them.
@@ -62,4 +62,4 @@ read -rs GYG; curl -s -H "X-ACCESS-TOKEN: $GYG" "https://api.getyourguide.com/1/
 
 ## Residual risk
 
-The rate limiter and cache are in the memory of one server instance and are best effort: each instance, restart or serverless cold start has its own, so the real ceiling is the number of instances times the limits, and a determined caller can exceed them. They exist to blunt accidental and casual abuse of the partner quota, not to stop a deliberate one. Production needs a shared limiter (for example Redis) or an edge or firewall rate limit in front of `/api/providers/search`, and `TRUSTED_PROXY_HOPS` set to the true number of proxies.
+The rate limiter and cache are in the memory of one server instance and are best effort: each instance, restart or serverless cold start has its own, so the real ceiling is the number of instances times the limits, and a determined caller can exceed them. They exist to blunt accidental and casual abuse of the partner quota, not to stop a deliberate one. Production needs a shared limiter (for example Redis) or an edge or firewall rate limit in front of `/api/providers/search`, and `TRUSTED_PROXY_HOPS` set to the true number of proxies. Callers sharing the unknown bucket can still crowd each other out of real calls (cache hits keep working); that is the price of not trusting a header we cannot trust.
