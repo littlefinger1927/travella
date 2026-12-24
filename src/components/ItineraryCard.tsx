@@ -17,7 +17,10 @@ import {
   updateItineraryItem,
   type ItemInput,
 } from "@/lib/itineraryApi";
+import { confirmItineraryItem } from "@/lib/itineraryControlsApi";
+import type { PlansData } from "@/lib/plannerApi";
 import { Avatar } from "./Avatar";
+import { DayControls } from "./DayControls";
 import type { TripMember, TripSummary } from "./types";
 
 /** A confirmed proposal the member wants to put on the schedule. `nonce` makes repeat clicks count. */
@@ -30,12 +33,14 @@ type Props = {
   isOrganizer: boolean;
   items: ItineraryItem[];
   prefill: ItineraryPrefill | null;
+  /** The saved plans, so a day that came from a plan can be adjusted. */
+  plans: PlansData;
   onChanged: () => Promise<void>;
 };
 
 const FIRST_DAY = "first";
 
-export function ItineraryCard({ trip, members, me, isOrganizer, items, prefill, onChanged }: Props) {
+export function ItineraryCard({ trip, members, me, isOrganizer, items, prefill, plans, onChanged }: Props) {
   const unlocked = trip.status !== "locked" || !trip.start_date || !trip.end_date;
   const days = useMemo(() => (unlocked ? [] : itineraryDays(trip.start_date, trip.end_date)), [unlocked, trip.start_date, trip.end_date]);
   const byDay = useMemo(() => groupByDay(items, days), [items, days]);
@@ -225,6 +230,12 @@ export function ItineraryCard({ trip, members, me, isOrganizer, items, prefill, 
                         </p>
                         <div>
                           <p className="display text-xl">{item.title}</p>
+                          {(item.plan_proposal_id || item.confirmed) && (
+                            <p className="mt-1 flex flex-wrap items-center gap-2">
+                              {item.plan_proposal_id && <span className="chip">From a plan</span>}
+                              {item.confirmed && <span className="chip chip-confirmed">Confirmed</span>}
+                            </p>
+                          )}
                           {item.note && <p className="mt-1 max-w-[40rem]">{item.note}</p>}
                           {isWebLink(item.url) && (
                             <p className="mt-1 text-sm">
@@ -269,8 +280,17 @@ export function ItineraryCard({ trip, members, me, isOrganizer, items, prefill, 
                                   <>
                                     <button
                                       type="button"
-                                      aria-label={`Edit ${item.title}`}
+                                      aria-label={item.confirmed ? `Mark ${item.title} as not confirmed` : `Mark ${item.title} as confirmed`}
                                       disabled={busy}
+                                      onClick={() => void run(() => confirmItineraryItem(item.id, !item.confirmed), "Could not change that. Please try again.")}
+                                      className="btn btn-quiet btn-small"
+                                    >
+                                      {item.confirmed ? "Unconfirm" : "Confirm"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label={`Edit ${item.title}`}
+                                      disabled={busy || item.confirmed}
                                       onClick={() => {
                                         setError(null);
                                         setOpenDay(null);
@@ -285,7 +305,7 @@ export function ItineraryCard({ trip, members, me, isOrganizer, items, prefill, 
                                     <button
                                       type="button"
                                       aria-label={`Remove ${item.title}`}
-                                      disabled={busy}
+                                      disabled={busy || item.confirmed}
                                       onClick={() => setRemoving(item.id)}
                                       className="btn btn-ghost btn-small"
                                     >
@@ -302,6 +322,8 @@ export function ItineraryCard({ trip, members, me, isOrganizer, items, prefill, 
                   })}
                 </ul>
               )}
+
+              <DayControls trip={trip} day={day} dayItems={list} allItems={items} plans={plans} isOrganizer={isOrganizer} busy={busy} onChanged={onChanged} />
 
               {adding && (
                 <div className="mt-4">

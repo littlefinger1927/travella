@@ -4,7 +4,7 @@ import type { ItineraryItem } from "./itinerary";
 export async function loadItinerary(tripId: string): Promise<ItineraryItem[]> {
   const { data, error } = await supabase
     .from("itinerary_items")
-    .select("id, trip_id, day, start_time, title, note, url, added_by, created_at")
+    .select("id, trip_id, day, start_time, title, note, url, added_by, created_at, plan_proposal_id, confirmed, activity_id")
     .eq("trip_id", tripId)
     .order("day")
     .order("created_at");

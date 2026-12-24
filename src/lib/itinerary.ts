@@ -11,6 +11,12 @@ export type ItineraryItem = {
   url: string | null;
   added_by: string;
   created_at: string;
+  /** Set when the item came from a saved plan; null for items added by hand. */
+  plan_proposal_id: string | null;
+  /** A confirmed item is kept: no control changes it and it cannot be edited or removed until unconfirmed. */
+  confirmed: boolean;
+  /** The sample activity behind a planner item, when there is one. */
+  activity_id: string | null;
 };
 
 export const MAX_ITINERARY_DAYS = 60;
