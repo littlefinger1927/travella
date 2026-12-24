@@ -354,7 +354,7 @@ function Explore() {
 
       <div className="mt-6 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p role="status" data-testid="result-count" className="tnum font-semibold">
-          {results.length} of {ACTIVITIES.length} {results.length === 1 ? "activity" : "activities"}
+          {results.length} of {ACTIVITIES.length} activities
         </p>
         <p className="text-sm text-ink-soft">Saved on this device only. Prices are sample estimates in US dollars.</p>
       </div>
