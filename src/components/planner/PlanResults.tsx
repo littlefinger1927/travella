@@ -2,6 +2,7 @@
 
 import { formatMoney } from "@/lib/money";
 import type { PlannerResult, TripPlan } from "@/lib/planner";
+import { PlanBanner } from "./PlanPhoto";
 import { FitStatus, PlanAssumptions, PlanBreakdown, PlanItinerary, SampleNote } from "./PlanParts";
 
 type Props = {
@@ -72,6 +73,7 @@ export function PlanResults({ result, name, onName, startingId, error, tripLink,
         {plans.map((plan) => (
           <li key={plan.id} className="min-w-0">
             <article data-testid="plan-card" aria-labelledby={`${plan.id}-title`} className="panel flex h-full flex-col gap-4">
+              <PlanBanner destinationId={plan.destinationId} />
               <div>
                 <h3 id={`${plan.id}-title`} className="display text-2xl">
                   {plan.title}
