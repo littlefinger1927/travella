@@ -8,7 +8,7 @@ export function ExploreBanner({ destinationId, name }: { destinationId: string; 
   if (!photo) return null;
   return (
     <figure className="mt-6" data-testid="destination-banner">
-      <div className="aspect-[16/9] overflow-hidden rounded-2xl bg-mist sm:aspect-[16/5]">
+      <div className="aspect-[16/9] overflow-hidden rounded-2xl bg-mist sm:aspect-[16/4]">
         <Image
           src={photo.src}
           alt={photo.alt}
