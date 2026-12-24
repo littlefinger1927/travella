@@ -105,6 +105,9 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
     knowsRow: (id) => (dataRef.current?.rowIds.has(id) ?? false) || itemIdsRef.current.has(id) || moneyIdsRef.current.has(id) || budgetIdsRef.current.has(id) || planIdsRef.current.has(id),
   });
 
+  const appliedDestination = plans.proposals.find((p) => p.status === "applied" && p.plan)?.plan?.destinationId ?? null;
+  const exploreHref = `/explore?trip=${encodeURIComponent(tripId)}${appliedDestination ? `&destination=${encodeURIComponent(appliedDestination)}` : ""}`;
+
   if (failed && !data) {
     return (
       <section>
@@ -150,6 +153,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged }:
         isOrganizer={isOrganizer}
         data={data}
         onChanged={reload}
+        exploreHref={exploreHref}
         onAddToItinerary={
           itineraryOpen
             ? (p) => setPrefill((prev) => ({ title: p.title, url: p.url, nonce: (prev?.nonce ?? 0) + 1 }))

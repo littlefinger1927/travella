@@ -5,11 +5,16 @@ import {
   DEFAULT_FILTERS,
   SAVED_KEY,
   accessibilityWords,
+  KNOWN_ACTIVITY_IDS,
+  activityById,
+  catalogLine,
   createSavedStore,
+  durationLabel,
   durationBucket,
   filterActivities,
   filtersFromParams,
   filtersToQuery,
+  groupCostMinor,
   groupSuits,
   priceLabel,
   pricePerPersonMinor,
@@ -195,6 +200,12 @@ describe("price helpers", () => {
     expect(pricePerPersonMinor(g, 2.5)).toBe(9000);
   });
 
+  it("groupCostMinor is price times people for per person, the price for a group", () => {
+    expect(groupCostMinor(act({ id: "a", priceMinor: 3500 }), 4)).toBe(14000);
+    expect(groupCostMinor(act({ id: "b", priceMinor: 12000, pricingUnit: "per_group" }), 4)).toBe(12000);
+    expect(groupCostMinor(act({ id: "c", priceMinor: 3500 }), 0)).toBe(3500);
+  });
+
   it("priceLabel names the unit", () => {
     expect(priceLabel(act({ id: "a", priceMinor: 4000 }))).toBe("$40 per person");
     expect(priceLabel(act({ id: "b", priceMinor: 12000, pricingUnit: "per_group" }))).toBe("$120 for the group");
@@ -361,5 +372,28 @@ describe("saved store", () => {
     const nothing = createSavedStore(null, known);
     expect(nothing.read()).toEqual([]);
     expect(nothing.toggle("lisbon-tile-museum")).toEqual([]);
+  });
+});
+
+describe("catalog words", () => {
+  it("durationLabel reads naturally", () => {
+    expect(durationLabel(45)).toBe("45 min");
+    expect(durationLabel(60)).toBe("1 hour");
+    expect(durationLabel(120)).toBe("2 hours");
+    expect(durationLabel(90)).toBe("1 h 30 min");
+    expect(durationLabel(480)).toBe("8 hours");
+  });
+
+  it("catalogLine always says it is a sample estimate", () => {
+    expect(catalogLine(act({ id: "a", priceMinor: 3500, durationMinutes: 120 }))).toBe("$35 per person · 2 hours · Sample estimate, not a quote");
+    expect(catalogLine(act({ id: "b", priceMinor: 0, durationMinutes: 90 }))).toBe("Free · 1 h 30 min · Sample estimate, not a quote");
+  });
+
+  it("finds known activities and nothing else", () => {
+    expect(activityById("lisbon-tile-museum")?.title).toBe("Tile museum visit");
+    expect(activityById("nope")).toBeUndefined();
+    expect(activityById(null)).toBeUndefined();
+    expect(activityById("constructor")).toBeUndefined();
+    expect(KNOWN_ACTIVITY_IDS.size).toBe(ACTIVITIES.length);
   });
 });

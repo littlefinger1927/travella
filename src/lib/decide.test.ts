@@ -18,6 +18,13 @@ describe("friendlyError", () => {
     ["not a member of this trip", "You're not a member of this trip."],
     ["a day is outside the poll window", "That day is outside the poll's window."],
     ["a date poll is already open", "A date poll is already open for this trip."],
+    ["already suggested to the group", "Already suggested to the group."],
+    ['duplicate key value violates unique constraint "proposals_trip_activity_idx"', "Already suggested to the group."],
+    ["that activity is already in this trip", "That activity is already in this trip."],
+    ["that activity is not in the catalog", "That activity isn't in the catalog."],
+    ["only the organizer can add an activity to the trip", "Only the organizer can add an activity to the trip."],
+    ["activity prices are in us dollars; this trip uses another currency", "Activity prices are in US dollars, so adding is unavailable for this trip."],
+    ["the start time must be HH:MM", "The start time must look like 14:30."],
   ])("maps %j", (message, expected) => {
     expect(friendlyError({ message }, fallback)).toBe(expected);
   });

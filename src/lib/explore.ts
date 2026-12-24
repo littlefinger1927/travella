@@ -3,7 +3,7 @@
  * per-device saved list. Everything here works on the SAMPLE catalog (src/lib/planner/sampleData.ts);
  * prices are labelled sample estimates in US dollars, never quotes. No network, no browser needed.
  */
-import { DESTINATIONS, getDestination } from "./planner/sampleData";
+import { ACTIVITIES, DESTINATIONS, getDestination } from "./planner/sampleData";
 import { INTERESTS, type Activity, type Interest } from "./planner/types";
 
 export const PRICE_FILTERS = ["any", "free", "under25", "25to75", "over75"] as const;
@@ -52,7 +52,13 @@ export function pricePerPersonMinor(a: Pick<Activity, "priceMinor" | "pricingUni
   return Math.floor((2 * a.priceMinor + n) / (2 * n));
 }
 
-function dollars(minor: number): string {
+/** What adding the activity costs the whole group, in cents (per person times the people, or the group price). */
+export function groupCostMinor(a: Pick<Activity, "priceMinor" | "pricingUnit">, people: number): number {
+  return a.pricingUnit === "per_person" ? a.priceMinor * wholePeople(people) : a.priceMinor;
+}
+
+/** Whole dollars when there are no cents, otherwise with cents: $40, $12.50. */
+export function dollars(minor: number): string {
   const whole = Math.floor(minor / 100);
   const cents = minor % 100;
   const head = `$${whole.toLocaleString("en-US")}`;
@@ -63,6 +69,30 @@ function dollars(minor: number): string {
 export function priceLabel(a: Pick<Activity, "priceMinor" | "pricingUnit">): string {
   if (a.priceMinor === 0) return "Free";
   return `${dollars(a.priceMinor)} ${a.pricingUnit === "per_person" ? "per person" : "for the group"}`;
+}
+
+/** "45 min", "1 hour", "2 hours" or "1 h 30 min". */
+export function durationLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (m === 0) return h === 1 ? "1 hour" : `${h} hours`;
+  return `${h} h ${m} min`;
+}
+
+export const SAMPLE_NOTE = "Sample estimate, not a quote";
+
+const BY_ID = new Map(ACTIVITIES.map((a) => [a.id, a]));
+export const KNOWN_ACTIVITY_IDS: ReadonlySet<string> = new Set(BY_ID.keys());
+
+/** The sample activity for an id, or undefined for an unknown id (no guessing). */
+export function activityById(id: string | null | undefined): Activity | undefined {
+  return id ? BY_ID.get(id) : undefined;
+}
+
+/** "$35 per person · 2 hours · Sample estimate, not a quote". */
+export function catalogLine(a: Pick<Activity, "priceMinor" | "pricingUnit" | "durationMinutes">): string {
+  return `${priceLabel(a)} · ${durationLabel(a.durationMinutes)} · ${SAMPLE_NOTE}`;
 }
 
 export function groupSuits(a: Pick<Activity, "groupMin" | "groupMax">, n: number): boolean {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   decideProposal,
@@ -11,6 +12,7 @@ import {
   type Proposal,
   type Vote,
 } from "@/lib/decide";
+import { activityById, catalogLine } from "@/lib/explore";
 import { isWebLink } from "@/lib/itinerary";
 import { Avatar } from "./Avatar";
 import { VoteButtons } from "./VoteButtons";
@@ -24,6 +26,8 @@ type Props = {
   isOrganizer: boolean;
   data: DecideData;
   onChanged: () => Promise<void>;
+  /** The Explore page for this trip. */
+  exploreHref?: string;
   /** Offered for confirmed proposals once the itinerary is open. */
   onAddToItinerary?: (proposal: Proposal) => void;
 };
@@ -41,7 +45,7 @@ const STATUS_LABEL: Record<Proposal["status"], string> = {
   rejected: "Rejected",
 };
 
-export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, onAddToItinerary }: Props) {
+export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, exploreHref, onAddToItinerary }: Props) {
   const { proposals, proposalVotes } = data;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -91,6 +95,11 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, on
         <h2 id="places-heading" className="display text-3xl">
           Places and activities
         </h2>
+        {open && exploreHref && (
+          <Link href={exploreHref} className="btn btn-quiet btn-small mb-0.5 shrink-0">
+            Find activities
+          </Link>
+        )}
       </div>
 
       {open && (
@@ -163,6 +172,14 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, on
                   <Avatar name={proposer} index={indexOf.get(p.proposed_by) ?? 0} size={22} decorative />
                   {proposer} proposed this
                 </p>
+                {(() => {
+                  const sample = activityById(p.activity_id);
+                  return sample ? (
+                    <p data-testid="proposal-catalog-line" className="mt-2 text-sm text-ink-soft">
+                      {catalogLine(sample)}
+                    </p>
+                  ) : null;
+                })()}
                 {p.note && <p className="mt-3 max-w-[40rem]">{p.note}</p>}
                 {isWebLink(p.url) && (
                   <p className="mt-2 text-sm">
