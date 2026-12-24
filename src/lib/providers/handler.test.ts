@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import gygFixture from "../../../tests/fixtures/providers/getyourguide-tours.fixture.json";
-import { handleSearch, clientKey, trustedHops, type HandlerDeps } from "./handler";
+import { handleSearch, clientKey, ipBucket, trustedHops, type HandlerDeps } from "./handler";
 import { createRateLimiter, createTtlCache } from "./limits";
 import type { ProviderActivity, ProviderResult } from "./types";
 
@@ -88,21 +88,37 @@ describe("handleSearch", () => {
     expect((await handleSearch(get("destination=lisbon", { "x-forwarded-for": "9.9.9.9" }), d)).status).toBe(200);
     expect(globalLimiter.take("all").allowed).toBe(false);
   });
-  it("ignores a spoofed X-Forwarded-For by default: one shared bucket", async () => {
-    const d = deps();
-    const statuses: number[] = [];
-    for (let i = 0; i < 5; i++) statuses.push((await handleSearch(get("destination=lisbon", { "x-forwarded-for": `10.0.0.${i}` }), d)).status);
-    expect(statuses).toEqual([200, 200, 200, 429, 429]);
+  it("unknown-identity callers do not block each other, and still hit the global cap on cache misses", async () => {
+    const now = () => NOW.getTime();
+    const f = vi.fn(async () => new Response(JSON.stringify(gygFixture), { status: 200 }));
+    const d = deps({ env: { GETYOURGUIDE_API_TOKEN: "tok-1234567890" }, fetch: f as unknown as typeof fetch, globalLimiter: createRateLimiter({ limit: 2, windowMs: 60_000, now }) });
+    // A spoofed header is ignored by default, and the per-client limit (3) is not applied to callers with no identity.
+    for (let i = 0; i < 10; i++) expect((await handleSearch(get("destination=lisbon", { "x-forwarded-for": `10.0.0.${i}` }), d)).status).toBe(200);
+    expect(f).toHaveBeenCalledTimes(1); // nine cache hits, none charged
+    expect((await handleSearch(get("destination=bali"), d)).status).toBe(200);
+    expect((await handleSearch(get("destination=tokyo"), d)).status).toBe(429);
+    expect((await handleSearch(get("destination=lisbon"), d)).status).toBe(200); // hits are still served
   });
   it("derives the client key from the right when hops are configured", () => {
     const h = new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4, 5.6.7.8" });
-    expect(clientKey(h)).toBe("unknown");
-    expect(clientKey(h, 1)).toBe("5.6.7.8");
-    expect(clientKey(h, 2)).toBe("1.2.3.4");
-    expect(clientKey(h, 9)).toBe("unknown");
-    expect(clientKey(new Headers({ "x-forwarded-for": "not an ip" }), 1)).toBe("unknown");
-    expect(clientKey(new Headers(), 1)).toBe("unknown");
-    expect(clientKey(new Headers({ "x-forwarded-for": "x".repeat(500) }), 1)).toBe("unknown");
+    expect(clientKey(h)).toBeNull();
+    expect(clientKey(h, 1)).toBe("v4:5.6.7.8");
+    expect(clientKey(h, 2)).toBe("v4:1.2.3.4");
+    expect(clientKey(h, 9)).toBeNull();
+    expect(clientKey(new Headers({ "x-forwarded-for": "not an ip" }), 1)).toBeNull();
+    expect(clientKey(new Headers(), 1)).toBeNull();
+    expect(clientKey(new Headers({ "x-forwarded-for": "x".repeat(500) }), 1)).toBeNull();
+  });
+  it("only accepts real addresses, and buckets IPv6 by /64", () => {
+    for (const junk of ["1:2", "....", "::::", "999.1.1.1", "1.2.3", "", "abc", "1.2.3.4.5", "fe80::1%eth0", "[1.2.3.4", "1.2.3.4:99999x"]) expect(ipBucket(junk), junk).toBeNull();
+    expect(ipBucket("1.2.3.4")).toBe("v4:1.2.3.4");
+    expect(ipBucket("1.2.3.4:8080")).toBe("v4:1.2.3.4");
+    expect(ipBucket("[2001:db8:1:2:aaaa:bbbb:cccc:dddd]:443")).toBe("v6:2001:0db8:0001:0002");
+    expect(ipBucket("[2001:db8:1:2::1]")).toBe("v6:2001:0db8:0001:0002");
+    expect(ipBucket("2001:DB8:1:2:ffff::9")).toBe(ipBucket("2001:db8:1:2::1"));
+    expect(ipBucket("2001:db8:1:3::1")).not.toBe(ipBucket("2001:db8:1:2::1"));
+    expect(ipBucket("::1")).toBe("v6:0000:0000:0000:0000");
+    expect(ipBucket("::ffff:1.2.3.4")).toBe("v4:1.2.3.4");
   });
   it("reads trusted hops safely", () => {
     expect([undefined, "", "0", "-1", "abc", "1.5", "9", "1", "3"].map((v) => trustedHops({ TRUSTED_PROXY_HOPS: v }))).toEqual([0, 0, 0, 0, 0, 0, 0, 1, 3]);
