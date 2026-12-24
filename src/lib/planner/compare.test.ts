@@ -93,6 +93,8 @@ describe("comparePlans", () => {
     const c = ok([lean, balanced], { votes: { [lean.id]: { up: 2, maybe: 1, down: 0 } } });
     expect(row(c, "votes").cells.map((x) => x.display)).toEqual(["2 interested, 1 maybe, 0 skip", "No votes yet"]);
     expect(row(c, "votes").cells.some((x) => x.lowest)).toBe(false);
+    const zero = ok([lean, balanced], { votes: { [lean.id]: { up: 0, maybe: 0, down: 0 } } });
+    expect(row(zero, "votes").cells.map((x) => x.display)).toEqual(["No votes yet", "No votes yet"]);
   });
 
   it("writes at most four plain difference lines from templates", () => {

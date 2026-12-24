@@ -60,7 +60,7 @@ export function freeTimeDays(plan: TripPlan): number {
 }
 const gapMinor = (p: TripPlan) => p.totalMinor - p.budgetTotalMinor;
 
-function numericRow(key: string, label: string, kind: "money" | "count", group: CompareRow["group"], values: number[], show: (n: number) => string): CompareRow {
+function numericRow(key: string, label: string, kind: "money" | "count", group: CompareRow["group"], values: number[], show: (n: number) => string, showSpread: (n: number) => string = show): CompareRow {
   const min = Math.min(...values);
   const max = Math.max(...values);
   const differ = max !== min;
@@ -70,7 +70,7 @@ function numericRow(key: string, label: string, kind: "money" | "count", group: 
     kind,
     group,
     cells: values.map((v) => ({ display: show(v), value: v, lowest: differ && v === min })),
-    spread: differ ? show(max - min) : null,
+    spread: differ ? showSpread(max - min) : null,
   };
 }
 
@@ -92,7 +92,7 @@ export function comparePlans(plans: readonly TripPlan[], options: { votes?: Comp
     numericRow("total", "Total cost", "money", "totals", plans.map((p) => p.totalMinor), usd),
     ...CATEGORIES.map((c) => numericRow(`cat-${c}`, LABELS[c], "money", "categories", plans.map((p) => p.budgetBreakdown[c]), usd)),
     textRow("fits", "Fits your budget", "totals", plans.map((p) => (p.fitsBudget ? "✓ Fits" : "▲ Over budget"))),
-    numericRow("gap", "Against the budget", "money", "totals", plans.map(gapMinor), gapText),
+    numericRow("gap", "Against the budget", "money", "totals", plans.map(gapMinor), gapText, usd),
     textRow("destination", "Destination", "shape", plans.map((p) => p.destination)),
     textRow("style", "Style", "shape", plans.map((p) => p.style.charAt(0).toUpperCase() + p.style.slice(1))),
     numericRow("nights", "Nights", "count", "shape", plans.map((p) => p.nights), count),
@@ -110,7 +110,7 @@ export function comparePlans(plans: readonly TripPlan[], options: { votes?: Comp
         "shape",
         plans.map((p) => {
           const t = v[p.id];
-          return t ? `${t.up} interested, ${t.maybe} maybe, ${t.down} skip` : "No votes yet";
+          return t && t.up + t.maybe + t.down > 0 ? `${t.up} interested, ${t.maybe} maybe, ${t.down} skip` : "No votes yet";
         }),
       ),
     );
@@ -155,7 +155,7 @@ function differencesOf(plans: readonly TripPlan[]): string[] {
   } else if (nights.size > 1) {
     lines.push(`The trips run ${[...nights].sort((a, b) => a - b).join(", ")} nights.`);
   } else if (dests.size > 1) {
-    lines.push(`They go to ${plans.map((p) => p.destination).join(", ")}.`);
+    lines.push(`They go to ${plans.map((p) => p.destination.split(",")[0]).join(", ")}.`);
   }
   return lines.slice(0, 4);
 }

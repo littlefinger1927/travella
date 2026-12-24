@@ -26,8 +26,8 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const FIT_MARK: Record<Fit, string> = { strong: "✓", possible: "○", stretch: "△", "out of reach": "✕" };
 const FIT_TONE: Record<Fit, string> = {
   strong: "bg-cobalt-soft text-cobalt-deep",
-  possible: "bg-mist text-ink",
-  stretch: "bg-mist text-ink",
+  possible: "border border-line bg-paper text-ink",
+  stretch: "border border-line bg-paper text-ink",
   "out of reach": "bg-chili-soft text-chili",
 };
 const FIT_LABEL: Record<Fit, string> = { strong: "Strong fit", possible: "Possible fit", stretch: "A stretch", "out of reach": "Out of reach" };

@@ -52,15 +52,15 @@ export function PlanCompare({ plans, votes, onClose, headingId = "compare-headin
             tabIndex={0}
             className="max-w-full overflow-x-auto rounded-xl border-[1.5px] border-line"
           >
-            <table className="w-full min-w-[34rem] border-collapse text-left text-sm" data-testid="compare-table">
+            <table className="w-full min-w-[30rem] border-collapse text-left text-sm" data-testid="compare-table">
               <caption className="sr-only">Plans side by side. Prices are sample estimates in US dollars, not quotes.</caption>
               <thead>
                 <tr className="bg-mist">
-                  <th scope="col" className="sticky left-0 z-10 w-36 bg-mist p-3 font-semibold">
+                  <th scope="col" className="sticky left-0 z-10 w-28 bg-mist p-3 font-semibold">
                     <span className="sr-only">What is compared</span>
                   </th>
                   {result.plans.map((p) => (
-                    <th key={p.id} scope="col" className="min-w-40 p-3 align-top">
+                    <th key={p.id} scope="col" className="min-w-36 p-3 align-top">
                       <span className="display block text-base">{p.title}</span>
                       <span className="block font-normal text-ink-soft">{p.destination}</span>
                     </th>

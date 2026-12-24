@@ -74,9 +74,9 @@ export function PlanResults({ input, result, name, onName, startingId, error, tr
         <div className="flex flex-col gap-1 rounded-xl border-[1.5px] border-ink bg-mist p-4" data-testid="all-over-budget">
           <h3 className="display text-xl">Every plan is over your budget</h3>
           <p>
-            The cheapest we can get is {formatMoney(best.reach.totalMinor, "USD")} ({best.plan.title}, after the cuts below). {describeReach(best.reach, best.plan.budgetTotalMinor)}
+            {best.plan.title} comes closest. {describeReach(best.reach, best.plan.budgetTotalMinor)}
           </p>
-          <p className="text-sm text-ink-soft">Open &quot;Ways to save&quot; on a plan and choose the cuts you are happy with. Nothing changes until you do.</p>
+          <p className="text-sm text-ink-soft">Each plan below lists ways to save. Nothing changes until you choose the cuts you are happy with and use the plan.</p>
         </div>
       )}
       {comparing && picked.length >= 2 && <PlanCompare plans={picked} onClose={() => setComparing(false)} />}
