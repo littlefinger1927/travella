@@ -54,3 +54,12 @@ limits from them can still narrow a non-sharer's value down to the rounding band
 typical value moves. The mitigations are the coarse rounding, the 5-responder and 3-private
 thresholds, and the change rate limit. An organizer-approval step for new members (a future change)
 would close this fully.
+
+## Booking partners (GetYourGuide, Viator)
+
+Optional. With none of these set, Explore shows sample activities only and says so. Details, how to apply and how to check a key: `docs/PROVIDERS.md`.
+
+- `GETYOURGUIDE_API_TOKEN`, `VIATOR_API_KEY`: server-side only. Never prefix them with `NEXT_PUBLIC_`. Set them in your host's environment settings, not in the repo.
+- `VIATOR_USE_SANDBOX=true`: use Viator's sandbox (leave unset in production).
+- `TRUSTED_PROXY_HOPS`: the number of trusted proxies in front of the app (for example `1` behind one load balancer that appends the client address). Left at 0, the search route ignores `X-Forwarded-For` and all visitors share one rate-limit bucket, which is safe but coarse. Never set it higher than the real number of proxies: a caller could then choose their own bucket.
+- The search route's rate limiter and cache live in one server instance's memory. With several instances or serverless, each has its own, so use a shared limiter (for example Redis or your host's firewall rate limits) in production.
