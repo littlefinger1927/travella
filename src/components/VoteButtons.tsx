@@ -1,8 +1,6 @@
 "use client";
 
-import type { Vote } from "@/lib/tally";
-
-const LABELS: Record<Vote, string> = { up: "Up", maybe: "Maybe", down: "Down" };
+import { VOTE_LABEL, voteButtonName, type Vote } from "@/lib/tally";
 
 function Icon({ vote }: { vote: Vote }) {
   const common = { width: 14, height: 14, viewBox: "0 0 14 14", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
@@ -12,7 +10,7 @@ function Icon({ vote }: { vote: Vote }) {
 }
 
 type Props = {
-  /** What is being voted on, used in the accessible name: "Vote up on <subject>". */
+  /** What is being voted on, used in the accessible name: "Vote interested on <subject>". */
   subject: string;
   current: Vote | undefined;
   disabled?: boolean;
@@ -32,7 +30,7 @@ export function VoteButtons({ subject, current, disabled, onVote }: Props) {
         <button
           key={vote}
           type="button"
-          aria-label={`Vote ${vote} on ${subject}`}
+          aria-label={voteButtonName(vote, subject)}
           aria-pressed={current === vote}
           disabled={disabled}
           onClick={() => onVote(vote)}
@@ -41,7 +39,7 @@ export function VoteButtons({ subject, current, disabled, onVote }: Props) {
           }`}
         >
           <Icon vote={vote} />
-          {LABELS[vote]}
+          {VOTE_LABEL[vote]}
         </button>
       ))}
     </div>
