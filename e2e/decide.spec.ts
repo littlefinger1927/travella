@@ -50,14 +50,14 @@ test("a group finds dates, votes on options, locks dates and confirms a proposal
   await friend.page.getByLabel("Link (optional)").fill("https://example.com/tour");
   await friend.page.getByRole("button", { name: "Propose" }).click();
   await expect(friend.page.getByTestId("proposal")).toContainText("Alfama walking tour");
-  await expect(friend.page.getByRole("button", { name: "Confirm Alfama walking tour" })).toHaveCount(0);
+  await expect(friend.page.getByRole("region", { name: "Places and activities" }).getByRole("button", { name: "Confirm Alfama walking tour" })).toHaveCount(0);
 
   await org.page.reload();
   await expect(org.page.getByTestId("proposal")).toContainText("Proposed");
   await org.page.getByLabel("Reason for Alfama walking tour").fill("Good for the first morning");
-  await org.page.getByRole("button", { name: "Vote interested on Alfama walking tour" }).click();
+  await org.page.getByRole("region", { name: "Places and activities" }).getByRole("button", { name: "Vote interested on Alfama walking tour" }).click();
   await expect(org.page.getByTestId("proposal")).toContainText("Good for the first morning");
-  await org.page.getByRole("button", { name: "Confirm Alfama walking tour" }).click();
+  await org.page.getByRole("region", { name: "Places and activities" }).getByRole("button", { name: "Confirm Alfama walking tour" }).click();
   await expect(org.page.getByTestId("proposal")).toContainText("Confirmed");
 
   await org.ctx.close();

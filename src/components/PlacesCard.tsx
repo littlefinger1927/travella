@@ -230,7 +230,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
                       <VoteButtons
                         subject={p.title}
                         current={mineVote?.vote}
-                        disabled={busy}
+                        disabled={busy || p.status !== "proposed"}
                         onVote={(v: Vote) =>
                           void run(
                             () => voteProposal(p.id, v, reason.trim() || null),

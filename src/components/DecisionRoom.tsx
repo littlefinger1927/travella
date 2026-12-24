@@ -71,7 +71,7 @@ export function DecisionRoom({ trip, members, me, isOrganizer, data, plans, onCh
   }
 
   async function onSuggest() {
-    if (!pick) return setError("Choose a destination to suggest.");
+    if (!pick) return setError("Choose a place to suggest.");
     if (await run(() => suggestDestination(trip.id, pick), "Could not suggest that destination. Please try again.")) setPick("");
   }
 
@@ -185,9 +185,9 @@ export function DecisionRoom({ trip, members, me, isOrganizer, data, plans, onCh
       {open && (
         <div className="panel mt-4 flex flex-wrap items-end gap-3">
           <label className="lbl">
-            Suggest a destination
+            Suggest somewhere to go
             <select value={pick} onChange={(e) => setPick(e.target.value)} className="field" disabled={available.length === 0}>
-              <option value="">{available.length === 0 ? "All suggested" : "Choose a destination"}</option>
+              <option value="">{available.length === 0 ? "All suggested" : "Choose a place"}</option>
               {available.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}, {d.country}
@@ -209,11 +209,11 @@ export function DecisionRoom({ trip, members, me, isOrganizer, data, plans, onCh
 
       {groups.length === 0 ? (
         <p className="mt-4 max-w-[40rem] text-ink-soft" data-testid="room-empty">
-          Nothing to vote on yet. Suggest a destination above, {" "}
+          Nothing to vote on yet. Suggest a destination above,{" "}
           <Link href={exploreHref} className="font-semibold text-cobalt-deep underline underline-offset-2">
-            find activities to suggest
-          </Link>
-          , or{" "}
+            browse Explore
+          </Link>{" "}
+          for activities to suggest, or{" "}
           <Link href="/plan" className="font-semibold text-cobalt-deep underline underline-offset-2">
             build a plan
           </Link>{" "}
