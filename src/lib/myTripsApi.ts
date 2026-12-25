@@ -33,7 +33,8 @@ export async function loadMyTrips(): Promise<MyTripsResult> {
   if (!uid) return { hasSession: false, trips: [], truncated: false };
   const { data, error } = await supabase
     .from("members")
-    .select("role, trips(id, name, destination, start_date, end_date, status, members(count))")
+    // The foreign key names remove any doubt about which relationship to follow.
+    .select("role, trips!members_trip_id_fkey(id, name, destination, start_date, end_date, status, members!members_trip_id_fkey(count))")
     .eq("user_id", uid)
     .order("created_at", { ascending: false })
     .limit(MY_TRIPS_LIMIT + 1);
