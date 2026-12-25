@@ -85,6 +85,33 @@ describe("departed members", () => {
     expect(row.user_id).toBeNull();
     expect(row.left_at).not.toBeNull();
   });
+
+  it("loses votes, free days and limit if its user is deleted outside the app", async () => {
+    const { org, leo, trip, leoId } = await setup();
+    const poll = await ok(org.rpc("open_date_poll", { p_trip: trip.id, p_start: "2027-05-01", p_end: "2027-05-10", p_nights: 1 }));
+    await ok(leo.rpc("set_availability", { p_poll: poll, p_days: ["2027-05-03"], p_free: true }));
+    await ok(leo.rpc("propose_date_option", { p_trip: trip.id, p_start: "2027-05-03", p_end: "2027-05-04" }));
+    const option = await ok(org.from("date_options").select("id").eq("trip_id", trip.id).single());
+    await ok(leo.rpc("vote_date_option", { p_option: option.id, p_vote: "up" }));
+    await ok(leo.rpc("propose_place", { p_trip: trip.id, p_kind: "activity", p_title: "Boat", p_url: "", p_note: "" }));
+    const proposal = await ok(org.from("proposals").select("id").eq("trip_id", trip.id).single());
+    await ok(leo.rpc("vote_proposal", { p_proposal: proposal.id, p_vote: "up", p_note: "" }));
+    await ok(leo.rpc("set_my_spend_limit", { p_trip: trip.id, p_amount: 10000, p_share: true }));
+    const rows = (table: string) => psql(`select count(*) from public.${table} where member_id = '${leoId}'`);
+    const tables = ["date_availability", "date_option_votes", "proposal_votes", "member_spend_limits"];
+    for (const table of tables) expect(rows(table), table).not.toBe("0");
+    psql(`delete from auth.users where id = '${await uidOf(leo)}'`);
+    for (const table of tables) expect(rows(table), table).toBe("0");
+    const guidance = await ok(org.rpc("budget_guidance", { p_trip: trip.id }));
+    expect(JSON.stringify(guidance)).toContain('"responders":0');
+    expect(psql(`select count(*) from public.proposals where trip_id = '${trip.id}'`)).toBe("1");
+  });
+
+  it("can be the organizer whose user is deleted outside the app: the trip goes with them", async () => {
+    const { org, trip } = await setup();
+    psql(`delete from auth.users where id = '${await uidOf(org)}'`);
+    expect(psql(`select count(*) from public.trips where id = '${trip.id}'`)).toBe("0");
+  });
 });
 
 describe("claiming into a trip the account is also in", () => {

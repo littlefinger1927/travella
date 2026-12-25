@@ -7,10 +7,26 @@ alter table public.members drop constraint members_user_id_fkey;
 alter table public.members add constraint members_user_id_fkey
   foreign key (user_id) references auth.users(id) on delete set null;
 
-create function public.mark_member_without_user() returns trigger
-language plpgsql set search_path = public as $$
+-- Internal: a departed person's choices stop counting. Callers hold the trip lock, except the
+-- user-deletion trigger below.
+create function public.clear_member_choices(p_member uuid) returns void
+language plpgsql security definer set search_path = public as $$
 begin
-  if new.user_id is null then new.left_at := coalesce(new.left_at, now()); end if;
+  delete from public.date_availability where member_id = p_member;
+  delete from public.date_option_votes where member_id = p_member;
+  delete from public.proposal_votes where member_id = p_member;
+  delete from public.plan_proposal_votes where member_id = p_member;
+  delete from public.member_spend_limits where member_id = p_member;
+end $$;
+
+-- Also covers a user deleted outside the app, where no function of ours runs.
+create function public.mark_member_without_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.user_id is not null and new.user_id is null then
+    new.left_at := coalesce(new.left_at, now());
+    perform public.clear_member_choices(old.id);
+  end if;
   return new;
 end $$;
 create trigger members_without_user before update of user_id on public.members
@@ -108,7 +124,7 @@ create trigger refuse_departed before insert or update of participants on public
   for each row execute function public.refuse_departed_split();
 
 revoke execute on function
-  public.mark_member_without_user(), public.refuse_departed_member(), public.refuse_departed_split()
+  public.clear_member_choices(uuid), public.mark_member_without_user(), public.refuse_departed_member(), public.refuse_departed_split()
 from public, anon, authenticated;
 
 create or replace function public.merge_member(p_from uuid, p_into uuid) returns void

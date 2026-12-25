@@ -4,11 +4,7 @@
 create function public.depart_member(p_member uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  delete from public.date_availability where member_id = p_member;
-  delete from public.date_option_votes where member_id = p_member;
-  delete from public.proposal_votes where member_id = p_member;
-  delete from public.plan_proposal_votes where member_id = p_member;
-  delete from public.member_spend_limits where member_id = p_member;
+  perform public.clear_member_choices(p_member);
   update public.members set left_at = coalesce(left_at, now()), role = 'member' where id = p_member;
 end $$;
 
