@@ -794,6 +794,7 @@ git commit -m "Add sign-in and transfer logic"
 
 ```ts
 // e2e/account.spec.ts
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { createTripAs } from "./helpers";
 import { clearMail, uniqueEmail, waitForCode } from "../tests/helpers/mail";
@@ -813,6 +814,10 @@ test("a guest keeps their trip, signs out, and gets it back", async ({ browser }
   const { ctx, page } = await createTripAs(browser, "Kept trip", "Maya");
   await signIn(page, email);
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByLabel("Email")).toBeVisible();
   await page.goto("/trips");
