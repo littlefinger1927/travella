@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createTripAs } from "./helpers";
+import { createTripAs, joinAs } from "./helpers";
+import { psql } from "../tests/helpers/db";
 import { clearMail, uniqueEmail, waitForCode } from "../tests/helpers/mail";
 
 async function signIn(page: Page, email: string) {
@@ -257,4 +258,25 @@ test("a guest's open trip stays open in other tabs while it moves into an accoun
   await expect(trip.getByTestId("trip-name")).toHaveText("Phone trip");
   await laptop.ctx.close();
   await ctx.close();
+});
+
+test("trips a guest had left move into the account too, so deleting my data can reach them", async ({ browser }) => {
+  const email = uniqueEmail("e2e-left");
+  const laptop = await createTripAs(browser, "Laptop trip", "Maya");
+  await signIn(laptop.page, email);
+  const host = await createTripAs(browser, "Left trip", "Priya");
+  const phone = await joinAs(browser, host.inviteUrl, "Leo");
+  const tripId = new URL(host.page.url()).pathname.split("/").pop()!;
+  const row = `from public.members where trip_id = '${tripId}' and display_name = 'Leo'`;
+  const guestId = psql(`select user_id ${row}`);
+  psql(`update public.members set left_at = now() where trip_id = '${tripId}' and display_name = 'Leo'`);
+  await phone.page.waitForTimeout(1100); // one email per address per second
+  await signIn(phone.page, email);
+  const accountId = psql(`select id from auth.users where email = '${email}'`);
+  // Otherwise the row stays with a guest nobody can sign in as again, still showing the name.
+  expect(psql(`select user_id ${row}`)).toBe(accountId);
+  expect(psql(`select count(*) from auth.users where id = '${guestId}'`)).toBe("0");
+  await laptop.ctx.close();
+  await host.ctx.close();
+  await phone.ctx.close();
 });

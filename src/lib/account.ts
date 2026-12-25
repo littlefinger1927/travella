@@ -39,13 +39,12 @@ function withTicketLock<T>(work: () => Promise<T>): Promise<T> {
 
 /** Before a guest session can be replaced, keep a ticket for its trips. No trips: no ticket, not even an old one. */
 async function prepareTransfer(guestId: string): Promise<void> {
-  const { count, error } = await supabase.from("members").select("id", { count: "exact", head: true }).eq("user_id", guestId);
-  if (error) throw error;
-  if (!count) return dropTicket();
   const { data, error: rpcError } = await supabase.rpc("create_guest_transfer");
   // Already an account on the server (it was confirmed elsewhere): its trips are safe where they are.
   if (rpcError?.message.includes("only a guest can do this")) return dropTicket();
   if (rpcError) throw rpcError;
+  // The server counts trips the guest has left too, which this browser cannot see.
+  if (!data) return dropTicket();
   localStorage.setItem(TRANSFER_KEY, JSON.stringify({ secret: data as string, guestId } satisfies Ticket));
 }
 

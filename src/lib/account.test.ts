@@ -1,13 +1,12 @@
 // src/lib/account.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { auth, rpc, from, ensureGuestSession } = vi.hoisted(() => ({
+const { auth, rpc, ensureGuestSession } = vi.hoisted(() => ({
   auth: { getSession: vi.fn(), getUser: vi.fn(), updateUser: vi.fn(), signInWithOtp: vi.fn(), verifyOtp: vi.fn(), refreshSession: vi.fn(), signOut: vi.fn() },
   rpc: vi.fn(),
-  from: vi.fn(),
   ensureGuestSession: vi.fn(),
 }));
-vi.mock("./supabase", () => ({ supabase: { auth, rpc, from } }));
+vi.mock("./supabase", () => ({ supabase: { auth, rpc } }));
 vi.mock("./session", () => ({ ensureGuestSession }));
 
 import { accountMessage, claimPendingTransfer, confirmCode, isEmail, requestCode, signOut, TRANSFER_KEY } from "./account";
@@ -21,7 +20,6 @@ vi.stubGlobal("localStorage", {
   removeItem: (k: string) => void store.delete(k),
 });
 
-const memberCount = (count: number) => from.mockReturnValue({ select: () => ({ eq: () => Promise.resolve({ count, error: null }) }) });
 /** "u" is this browser's guest; "acct" is the account it signs in to. */
 const session = (isAnonymous: boolean, id = isAnonymous ? "u" : "acct") =>
   auth.getSession.mockResolvedValue({ data: { session: { user: { id, email: "a@b.co", is_anonymous: isAnonymous } } }, error: null });
@@ -44,7 +42,6 @@ beforeEach(() => {
   signsInAs("u");
   auth.signOut.mockResolvedValue({ error: null });
   rpc.mockResolvedValue({ data: "secret", error: null });
-  memberCount(1);
   session(true);
 });
 
@@ -82,9 +79,9 @@ describe("requestCode", () => {
   it("takes no ticket when the guest has no trips, and clears an old one", async () => {
     putTicket("old", "earlier-guest");
     auth.updateUser.mockResolvedValue({ data: { user: null }, error: { code: "email_exists" } });
-    memberCount(0);
+    rpc.mockResolvedValue({ data: null, error: null });
     await requestCode("a@b.co");
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("create_guest_transfer");
     expect(store.has(TRANSFER_KEY)).toBe(false);
   });
 
