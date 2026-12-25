@@ -51,6 +51,29 @@ test("guest trips on a second device move into the account", async ({ browser })
   await phone.ctx.close();
 });
 
+test("a move that failed is retried after a reload", async ({ browser }) => {
+  const email = uniqueEmail("e2e-retry");
+  const laptop = await createTripAs(browser, "Laptop trip", "Maya");
+  await signIn(laptop.page, email);
+  const phone = await createTripAs(browser, "Phone trip", "Maya");
+  let claims = 0;
+  await phone.page.route("**/rest/v1/rpc/claim_guest_transfer", (route) =>
+    ++claims === 1 ? route.fulfill({ status: 500, json: { message: "boom" } }) : route.continue(),
+  );
+  await phone.page.waitForTimeout(1100); // one email per address per second
+  await signIn(phone.page, email);
+  await expect(phone.page.getByText("Your earlier trips haven't moved over yet.")).toBeVisible();
+  await expect(phone.page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await phone.page.reload();
+  await expect(phone.page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  expect(claims).toBe(2);
+  await phone.page.goto("/trips");
+  await expect(phone.page.getByTestId("my-trips-list")).toContainText("Phone trip");
+  await expect(phone.page.getByTestId("my-trips-list")).toContainText("Laptop trip");
+  await laptop.ctx.close();
+  await phone.ctx.close();
+});
+
 test("a wrong code shows a plain message", async ({ page }) => {
   const email = uniqueEmail("e2e-wrong");
   await page.goto("/account");

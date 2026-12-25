@@ -100,6 +100,22 @@ describe("confirmCode and claiming", () => {
     expect(store.has(TRANSFER_KEY)).toBe(false);
   });
 
+  it("shares one claim between callers that overlap, so the ticket is not spent twice", async () => {
+    session(false);
+    store.set(TRANSFER_KEY, "s");
+    await expect(Promise.all([claimPendingTransfer(), claimPendingTransfer()])).resolves.toEqual(["moved", "moved"]);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries again once a failed claim has finished", async () => {
+    session(false);
+    store.set(TRANSFER_KEY, "s");
+    rpc.mockResolvedValueOnce({ error: { message: "fetch failed" } });
+    await expect(claimPendingTransfer()).resolves.toBe("failed");
+    await expect(claimPendingTransfer()).resolves.toBe("moved");
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
   it("signs out this browser only and drops the ticket", async () => {
     store.set(TRANSFER_KEY, "s");
     await signOut();

@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAccountEmail } from "@/components/useAccountEmail";
 import { accountMessage, claimPendingTransfer, confirmCode, isEmail, requestCode, signOut, type CodeFlow, type TransferResult } from "@/lib/account";
 
@@ -21,6 +21,19 @@ export default function AccountPage() {
   const [transfer, setTransfer] = useState<TransferResult>("none");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Already signed in when the page opens: finish a move that failed before a reload.
+  useEffect(() => {
+    let active = true;
+    claimPendingTransfer()
+      .then((result) => {
+        if (active && result !== "none") setTransfer(result);
+      })
+      .catch((err) => console.error("Could not move earlier trips", err));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function run(work: () => Promise<void>) {
     setError(null);

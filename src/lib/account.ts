@@ -56,8 +56,18 @@ export async function confirmCode(flow: CodeFlow, email: string, code: string): 
   return claimPendingTransfer();
 }
 
+let claiming: Promise<TransferResult> | null = null;
+
 /** Bring a guest's trips into the signed-in account, if a ticket is waiting. Safe to call any time. */
-export async function claimPendingTransfer(): Promise<TransferResult> {
+export function claimPendingTransfer(): Promise<TransferResult> {
+  // A ticket works once, so a second claim made while the first is running would report "expired".
+  claiming ??= claimTicket().finally(() => {
+    claiming = null;
+  });
+  return claiming;
+}
+
+async function claimTicket(): Promise<TransferResult> {
   const secret = localStorage.getItem(TRANSFER_KEY);
   if (!secret) return "none";
   const { data } = await supabase.auth.getSession();
