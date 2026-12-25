@@ -16,6 +16,7 @@ import {
 } from "@/lib/expensesApi";
 import { friendlyError } from "@/lib/friendlyError";
 import { CATEGORY_LABELS, EXPENSE_CATEGORIES, isBudgetCategory } from "@/lib/budget";
+import { selectable } from "@/lib/members";
 import { computeBalances, formatAmountInput, formatMoney, parseAmount, settleUp } from "@/lib/money";
 import { Avatar } from "./Avatar";
 import type { TripMember, TripSummary } from "./types";
@@ -310,7 +311,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
               disabled={busy}
               onClick={() => {
                 setError(null);
-                const other = members.find((m) => m.id !== me.id);
+                const other = members.find((m) => m.id !== me.id && !m.left_at) ?? members.find((m) => m.id !== me.id);
                 setPayment((prev) => ({ from: me.id, to: other?.id ?? me.id, amountMinor: null, nonce: (prev?.nonce ?? 0) + 1 }));
               }}
               className="btn btn-quiet btn-small mt-3"
@@ -386,6 +387,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
           <ul data-testid="balances" className="mt-2 flex flex-col">
             {members.map((m, i) => {
               const v = balances.get(m.id) ?? 0;
+              if (m.left_at && v === 0) return null;
               return (
                 <li
                   key={m.id}
@@ -609,7 +611,7 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
         <label className="lbl">
           Paid by
           <select name="paidBy" defaultValue={initial.paidBy} className="field">
-            {members.map((m) => (
+            {selectable(members, [initial.paidBy]).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.display_name}
               </option>
@@ -634,7 +636,7 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
       <fieldset className="min-w-0">
         <legend className="lbl mb-2">Split between</legend>
         <div className="flex flex-wrap gap-2">
-          {members.map((m, i) => (
+          {selectable(members, initial.sharing === "all" ? [] : initial.sharing).map((m) => (
             <label
               key={m.id}
               className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-line bg-paper py-1 pl-3 pr-4 font-semibold has-[:checked]:border-ink has-[:checked]:bg-mist"
@@ -647,7 +649,7 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
                 onChange={(e) => setPicked((prev) => ({ ...prev, [m.id]: e.target.checked }))}
                 className="size-4 accent-[var(--cobalt)]"
               />
-              <Avatar name={m.display_name} index={i} size={22} decorative />
+              <Avatar name={m.display_name} index={members.indexOf(m)} size={22} decorative />
               {m.display_name}
             </label>
           ))}

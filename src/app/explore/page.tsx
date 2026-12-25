@@ -67,7 +67,7 @@ type TripRow = {
   group_size: number | null;
   organizer_id: string;
 };
-type Member = { id: string; user_id: string };
+type Member = { id: string; user_id: string | null };
 /** What was loaded, and for whom: another person must never see it. */
 type TripCtx =
   | { tripId: string; userId: string | null; mode: "trip"; trip: TripRow; members: Member[]; isOrganizer: boolean; ids: TripActivityIds }
@@ -112,7 +112,7 @@ function Explore() {
           if (active) setCtx(plain("You're not a member of that trip, so you're browsing activities only."));
           return;
         }
-        const { data: m, error: membersError } = await supabase.from("members").select("id, user_id").eq("trip_id", tripId);
+        const { data: m, error: membersError } = await supabase.from("members").select("id, user_id").eq("trip_id", tripId).is("left_at", null);
         if (membersError) throw membersError;
         const members = (m ?? []) as Member[];
         if (!members.some((x) => x.user_id === userId)) {

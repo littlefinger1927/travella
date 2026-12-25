@@ -63,6 +63,7 @@ const RULES: [needle: string, text: string][] = [
   ["too many proposals", "This trip already has the most ideas it can hold. Remove one first."],
   ["only the organizer or the person", "Only the organizer or the person who added it can remove this."],
   ["only the organizer", "Only the organizer can do that."],
+  ["has left the trip", "Someone you picked has left the trip."],
   ["not a member", "You're not a member of this trip."],
   ["outside the poll window", "That day is outside the poll's window."],
   ["already open", "A date poll is already open for this trip."],

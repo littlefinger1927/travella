@@ -106,6 +106,10 @@ export function subscribeToTrip(
       if (typeof id === "string" && getHandlers().knowsRow(id)) fireData();
     });
   }
+  // A deleted trip sends only its id, which is in the address: reload so the page says it is gone.
+  channel.on("postgres_changes", { event: "DELETE", schema: "public", table: "trips" }, (payload) => {
+    if ((payload.old as { id?: unknown } | undefined)?.id === tripId) fireTrip();
+  });
   const catchUp = () => {
     if (closed) return;
     fireTrip();

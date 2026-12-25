@@ -38,6 +38,8 @@ export async function loadMyTrips(): Promise<MyTripsResult> {
     // The foreign key names remove any doubt about which relationship to follow.
     .select("role, trips!members_trip_id_fkey(id, name, destination, start_date, end_date, status, members!members_trip_id_fkey(count))")
     .eq("user_id", uid)
+    // People who left are not in the count.
+    .is("trips.members.left_at", null)
     .order("created_at", { ascending: false })
     .limit(MY_TRIPS_LIMIT + 1);
   if (error) throw error;
