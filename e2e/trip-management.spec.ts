@@ -105,6 +105,7 @@ test("a member leaves, drops out of new splits, and can rejoin", async ({ browse
   await leo.page.getByRole("button", { name: "Leave trip" }).click();
   await expect(leo.page.getByText("You still owe $45.00.")).toBeVisible();
   await expect(leo.page.getByText("Your votes, free days and spending limit are removed.")).toBeVisible();
+  await expect(leo.page.getByText("Expenses, payments, planned costs, itinerary items and suggestions stay")).toBeVisible();
   await accessible(leo.page);
   await leo.page.getByRole("button", { name: "Yes, leave" }).click();
   await expect(leo.page).toHaveURL(/\/trips$/);
@@ -187,4 +188,47 @@ test("the privacy page is linked and readable", async ({ page }) => {
   await page.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeVisible();
   await accessible(page);
+});
+
+test("a payer who leaves while the expense form is open stays selected", async ({ browser }) => {
+  const org = await createTripAs(browser, "Payer", "Maya");
+  const leo = await joinAs(browser, org.inviteUrl, "Leo");
+  const tripId = new URL(org.page.url()).pathname.split("/").pop()!;
+  await openTab(org.page, "Budget");
+  const add = org.page.getByRole("form", { name: "Add expense" });
+  const payer = add.getByLabel("Paid by");
+  await expect(payer.locator("option")).toHaveText(["Maya", "Leo"], { timeout: 15_000 });
+  await payer.selectOption({ label: "Leo" });
+  depart(tripId, "Leo");
+  // The page has heard about it once Leo can no longer share the cost.
+  await expect(add.getByRole("checkbox", { name: /Leo/ })).toHaveCount(0, { timeout: 15_000 });
+  await expect(payer.locator("option:checked")).toHaveText("Leo (left)");
+  await org.ctx.close();
+  await leo.ctx.close();
+});
+
+test("deleting my data stops to show a list that has changed", async ({ browser }) => {
+  const org = await createTripAs(browser, "Stale", "Maya");
+  const leo = await joinAs(browser, org.inviteUrl, "Leo");
+  const tripId = new URL(org.page.url()).pathname.split("/").pop()!;
+  await org.page.goto("/account");
+  await org.page.getByRole("button", { name: "Delete my data" }).click();
+  const plan = org.page.getByTestId("deletion-plan");
+  await expect(plan).toContainText("Passed to a new organizer:Stale → Leo");
+  const typed = org.page.getByLabel('Type "delete" to confirm');
+  await typed.fill("delete");
+  depart(tripId, "Leo");
+  const confirm = org.page.getByRole("button", { name: "Delete for good" });
+  await confirm.click();
+  await expect(plan).toContainText("Deleted for everyone, with everything in them:Stale");
+  await expect(org.page.locator("main").getByRole("alert")).toContainText("Your trips changed");
+  await expect(typed).toHaveValue("");
+  await expect(confirm).toBeDisabled();
+  expect(psql(`select count(*) from public.trips where id = '${tripId}'`)).toBe("1");
+  await typed.fill("delete");
+  await confirm.click();
+  await expect(org.page.getByText("Your data has been deleted.")).toBeVisible();
+  expect(psql(`select count(*) from public.trips where id = '${tripId}'`)).toBe("0");
+  await org.ctx.close();
+  await leo.ctx.close();
 });

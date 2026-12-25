@@ -42,7 +42,7 @@ test("guest trips on a second device move into the account", async ({ browser })
   await phone.page.waitForTimeout(1100);
   await signIn(phone.page, email);
   // The signed-in view waits for the move, so leaving the page now cannot cut it off.
-  await expect(phone.page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  await expect(phone.page.getByText("Anything from this browser's trips is now in your account.")).toBeVisible();
   for (const p of [phone.page, laptop.page]) {
     await p.goto("/trips");
     await expect(p.getByTestId("my-trips-list")).toContainText("Laptop trip");
@@ -66,7 +66,7 @@ test("a move that failed is retried after a reload", async ({ browser }) => {
   await expect(phone.page.getByText("Your earlier trips haven't moved over yet.")).toBeVisible();
   await expect(phone.page.getByRole("button", { name: "Try again" })).toBeVisible();
   await phone.page.reload();
-  await expect(phone.page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  await expect(phone.page.getByText("Anything from this browser's trips is now in your account.")).toBeVisible();
   expect(claims).toBe(2);
   await phone.page.goto("/trips");
   await expect(phone.page.getByTestId("my-trips-list")).toContainText("Phone trip");
@@ -252,7 +252,7 @@ test("a guest's open trip stays open in other tabs while it moves into an accoun
   await page.waitForTimeout(1100);
   await signIn(page, email);
   // Both tabs could have claimed the one-time ticket; the tab that signed in must be the one to report it.
-  await expect(page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  await expect(page.getByText("Anything from this browser's trips is now in your account.")).toBeVisible();
   await expect(trip.getByTestId("trip-name")).toHaveText("Phone trip");
   await trip.waitForTimeout(500);
   await expect(trip.getByTestId("trip-name")).toHaveText("Phone trip");

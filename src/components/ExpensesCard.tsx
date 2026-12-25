@@ -582,6 +582,7 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
   // Read once on mount: the form is remounted (new key) after every successful add.
   const [today] = useState(todayIso);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [paidBy, setPaidBy] = useState(initial.paidBy);
   const isChecked = (id: string) => picked[id] ?? (initial.sharing === "all" || initial.sharing.includes(id));
   return (
     <form onSubmit={onSubmit} noValidate aria-label={ariaLabel} className="panel flex flex-col gap-4">
@@ -610,8 +611,9 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
         <label className="lbl">
           Paid by
-          <select name="paidBy" defaultValue={initial.paidBy} className="field">
-            {selectable(members, [initial.paidBy]).map((m) => (
+          <select name="paidBy" value={paidBy} onChange={(e) => setPaidBy(e.target.value)} className="field">
+            {/* The chosen payer stays listed even after leaving, or the select would jump to someone else. */}
+            {selectable(members, [initial.paidBy, paidBy]).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.display_name}
               </option>

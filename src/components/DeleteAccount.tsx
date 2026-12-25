@@ -47,6 +47,12 @@ function Panel({ userId, onDeleted }: { userId: string | null | undefined; onDel
       </p>
     );
 
+  async function readPlan(): Promise<AccountDeletion> {
+    // Trips still on their way into this account would be deleted too, so they are listed too.
+    if ((await claimPendingTransfer()) === "failed") throw new Error("Earlier trips have not moved in yet");
+    return planDeletion(await loadMemberships(userId!), userId!);
+  }
+
   /** Say what will go before asking to confirm. With no list there is nothing to confirm. */
   async function start() {
     setOpen(true);
@@ -54,9 +60,7 @@ function Panel({ userId, onDeleted }: { userId: string | null | undefined; onDel
     setPlan(null);
     setError(null);
     try {
-      // Trips still on their way into this account would be deleted too, so they are listed too.
-      if ((await claimPendingTransfer()) === "failed") throw new Error("Earlier trips have not moved in yet");
-      setPlan(planDeletion(await loadMemberships(userId!), userId!));
+      setPlan(await readPlan());
     } catch (err) {
       console.error("Could not work out what would be deleted", err);
       setError("We couldn't list what would be deleted, so nothing can be deleted yet. Check your connection, then cancel and try again.");
@@ -67,6 +71,19 @@ function Panel({ userId, onDeleted }: { userId: string | null | undefined; onDel
     setBusy(true);
     setError(null);
     try {
+      // Others may have left or joined since the list was made, which changes what gets deleted.
+      let fresh: AccountDeletion;
+      try {
+        fresh = await readPlan();
+      } catch (err) {
+        console.error("Could not check what would be deleted", err);
+        return setError("We couldn't check your trips again, so nothing was deleted. Check your connection and try again.");
+      }
+      if (JSON.stringify(fresh) !== JSON.stringify(plan)) {
+        setPlan(fresh);
+        setTyped("");
+        return setError("Your trips changed since this list was made. Nothing was deleted. Check the list and confirm again.");
+      }
       await deleteAccount();
       setOpen(false);
       onDeleted();

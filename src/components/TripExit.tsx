@@ -87,8 +87,8 @@ export function TripExit({ trip, members, meId, isOrganizer }: Props) {
             </>
           ) : (
             <p>
-              Your votes, free days and spending limit are removed. Expenses, payments, itinerary items and suggestions stay, with your
-              name marked “(left)”. You can rejoin with the invite link.
+              Your votes, free days and spending limit are removed. Expenses, payments, planned costs, itinerary items and suggestions stay,
+              with your name marked “(left)”. You can rejoin with the invite link.
             </p>
           )}
           {!checked && (

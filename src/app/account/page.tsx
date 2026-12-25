@@ -10,7 +10,8 @@ import { setCodeStep, useCodeStep } from "@/lib/codeStep";
 
 const TRANSFER_NOTE: Record<TransferResult, string | null> = {
   none: null,
-  moved: "The trips from this browser are now in your account.",
+  // Not "the trips": a trip the guest had left moves too, and is not listed anywhere.
+  moved: "Anything from this browser's trips is now in your account.",
   expired: "This browser's earlier trips were already moved, or the transfer ran out of time. Check My Trips, and open an invite link to rejoin any that are missing.",
   failed: "Your earlier trips haven't moved over yet.",
 };
