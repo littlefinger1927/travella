@@ -188,7 +188,7 @@ export function ItineraryCard({ trip, members, me, isOrganizer, items, prefill, 
                     }}
                     className="btn btn-quiet btn-small"
                   >
-                    Add item
+                    Add an item
                   </button>
                 )}
               </div>
