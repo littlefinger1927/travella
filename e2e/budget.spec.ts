@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { createTripAs, joinAs } from "./helpers";
+import { createTripAs, joinAs, openTab } from "./helpers";
 
 const addForm = (budget: Locator) => budget.getByRole("form", { name: "Add planned cost" });
 
@@ -21,6 +21,8 @@ test("a group plans a budget, keeps limits private, settles an estimate without 
   const org = await createTripAs(browser, "Budget weekend", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
   await expect(org.page.getByTestId("members")).toContainText("Leo");
+  await openTab(org.page, "Budget");
+  await openTab(friend.page, "Budget");
   const orgBudget = org.page.getByRole("region", { name: "Budget", exact: true });
   const friendBudget = friend.page.getByRole("region", { name: "Budget", exact: true });
   const orgDash = orgBudget.getByTestId("budget-dashboard");
@@ -126,6 +128,7 @@ test("a group plans a budget, keeps limits private, settles an estimate without 
 
 test("a per-person budget follows the size of the group, and bad input is explained", async ({ browser }) => {
   const org = await createTripAs(browser, "Per person trip", "Maya");
+  await openTab(org.page, "Budget");
   const budget = org.page.getByRole("region", { name: "Budget", exact: true });
 
   await budget.getByLabel("Budget amount").fill("abc");
@@ -157,6 +160,7 @@ test("a per-person budget follows the size of the group, and bad input is explai
 
 test("an outsider with a trip link sees no budget data", async ({ browser }) => {
   const org = await createTripAs(browser, "Private budget", "Maya");
+  await openTab(org.page, "Budget");
   const budget = org.page.getByRole("region", { name: "Budget", exact: true });
   await budget.getByLabel("Budget amount").fill("1234");
   await budget.getByRole("button", { name: "Save budget" }).click();

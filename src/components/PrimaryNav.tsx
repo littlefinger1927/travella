@@ -22,7 +22,7 @@ export function activeNavHref(pathname: string | null): string | null {
 
 function NavLinks({ current }: { current: string | null }) {
   return (
-    <ul className="flex items-center gap-1 sm:gap-3">
+    <ul className="flex items-center sm:gap-3">
       {LINKS.map((l) => {
         const active = l.href === current;
         return (
@@ -30,7 +30,7 @@ function NavLinks({ current }: { current: string | null }) {
             <Link
               href={l.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center whitespace-nowrap px-2 text-[0.95rem] text-ink underline-offset-[6px] hover:underline sm:px-3 sm:text-base ${
+              className={`inline-flex min-h-11 items-center whitespace-nowrap px-1.5 text-[0.95rem] text-ink underline-offset-[6px] hover:underline sm:px-3 sm:text-base ${
                 active ? "font-bold underline decoration-2" : "font-semibold"
               }`}
             >

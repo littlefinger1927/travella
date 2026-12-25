@@ -126,92 +126,38 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
     return { votes: { n: open, noun: "open" }, itinerary: { n: items.length, noun: items.length === 1 ? "item" : "items" } };
   }, [data, plans, items]);
 
-  // Everything is loaded once here and kept while you move between tabs; a tab only chooses what to show.
-  // Inactive tabs are not rendered, so a half-typed form in another tab is not kept.
-  let body: ReactNode;
-  if (failed && !data) {
-    body = (
-      <section>
-        <p role="alert" className="alert">We couldn&apos;t load this section. Check your connection and try again.</p>
-        <button type="button" onClick={() => void reload()} className="btn btn-primary mt-3">
-          Retry
-        </button>
-      </section>
-    );
-  } else if (!data) {
-    body = (
-      <p className="text-ink-soft" role="status">
-        Loading dates and places...
-      </p>
-    );
-  } else {
-    body = (
-      <div className="flex flex-col gap-14">
-        {failed && (
-          <p role="alert" className="note">
-            Could not refresh the latest changes. What you see may be out of date.{" "}
-            <button type="button" onClick={() => void reload()} className="font-semibold underline underline-offset-2">
-              Try again
-            </button>
-          </p>
-        )}
-        {tab === "overview" && (
-          <DatesCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} data={data} onChanged={reload} onTripChanged={onTripChanged} />
-        )}
-        {tab === "itinerary" && (
-          <>
-            <ItineraryCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} items={items} prefill={prefill} plans={plans} onChanged={reload} />
-            <PlansCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} plans={plans} onChanged={reload} onTripChanged={onTripChanged} />
-          </>
-        )}
-        {tab === "activities" && (
-          <PlacesCard
-            trip={trip}
-            members={members}
-            me={me}
-            isOrganizer={isOrganizer}
-            data={data}
-            onChanged={reload}
-            exploreHref={exploreHref}
-            onAddToItinerary={
-              itineraryOpen
-                ? (p) => {
-                    setPrefill((prev) => ({ title: p.title, url: p.url, nonce: (prev?.nonce ?? 0) + 1 }));
-                    onTabChange("itinerary");
-                  }
-                : undefined
-            }
-          />
-        )}
-        {tab === "votes" && (
-          <DecisionRoom
-            trip={trip}
-            members={members}
-            me={me}
-            isOrganizer={isOrganizer}
-            data={data}
-            plans={plans}
-            onChanged={reload}
-            exploreHref={exploreHref}
-            plansHref={`/trips/${trip.id}?tab=itinerary#plans-heading`}
-          />
-        )}
-        {tab === "budget" && (
-          <>
-            <BudgetCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} budget={budget} money={money} onChanged={reload} onTripChanged={onTripChanged} />
-            <ExpensesCard
-              trip={trip}
-              members={members}
-              me={me}
-              isOrganizer={isOrganizer}
-              money={money}
-              onChanged={reload}
-              onTripChanged={onTripChanged}
-              budgetLocked={trip.budget_minor !== null || budget.items.length > 0}
-            />
-          </>
-        )}
-        {tab === "bookings" && <BookingsPanel proposals={data.proposals} exploreHref={exploreHref} votesHref={`/trips/${trip.id}?tab=votes`} />}
+  // Everything is loaded once here, and every tab stays mounted: a tab only decides which panel is shown
+  // (the others are hidden, not removed). That way a half-typed form, an open plan comparison or a
+  // pending suggestion in one tab is still there when you come back, and nothing is fetched again.
+  const notice = failed && data && (
+    <p role="alert" className="note">
+      Could not refresh the latest changes. What you see may be out of date.{" "}
+      <button type="button" onClick={() => void reload()} className="font-semibold underline underline-offset-2">
+        Try again
+      </button>
+    </p>
+  );
+
+  const unavailable = failed && !data ? (
+    <section>
+      <p role="alert" className="alert">We couldn&apos;t load this section. Check your connection and try again.</p>
+      <button type="button" onClick={() => void reload()} className="btn btn-primary mt-3">
+        Retry
+      </button>
+    </section>
+  ) : (
+    <p className="text-ink-soft" role="status">
+      Loading dates and places...
+    </p>
+  );
+
+  function panel(id: TripTab, content: ReactNode) {
+    const active = tab === id;
+    // Until the first load finishes there is nothing to keep: only the open tab shows the loading or error state.
+    if (!data && !active) return null;
+    return (
+      <div key={id} role="tabpanel" id={panelDomId(id)} aria-labelledby={tabDomId(id)} hidden={!active} className="flex flex-col gap-14">
+        {data || id === "overview" ? content : unavailable}
       </div>
     );
   }
@@ -219,21 +165,95 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
   return (
     <>
       <TripTabs tab={tab} onSelect={onTabChange} counts={counts} />
-      <div role="tabpanel" id={panelDomId(tab)} aria-labelledby={tabDomId(tab)} tabIndex={-1} className="outline-none">
-        {tab === "overview" ? (
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-14">
-            <div className="flex min-w-0 flex-col gap-8">
-              {overviewTop}
-              {body}
-            </div>
-            <aside aria-label="People and invite" className="order-first flex flex-col gap-5 lg:sticky lg:top-6 lg:order-last">
-              {overviewAside}
-            </aside>
+      {panel(
+        "overview",
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-14">
+          <div className="flex min-w-0 flex-col gap-8">
+            {overviewTop}
+            {notice}
+            {data ? <DatesCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} data={data} onChanged={reload} onTripChanged={onTripChanged} /> : unavailable}
           </div>
-        ) : (
-          body
-        )}
-      </div>
+          <aside aria-label="People and invite" className="order-first flex flex-col gap-5 lg:sticky lg:top-6 lg:order-last">
+            {overviewAside}
+          </aside>
+        </div>,
+      )}
+      {data && (
+        <>
+          {panel(
+            "itinerary",
+            <>
+              {notice}
+              <ItineraryCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} items={items} prefill={prefill} plans={plans} onChanged={reload} />
+              <PlansCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} plans={plans} onChanged={reload} onTripChanged={onTripChanged} />
+            </>,
+          )}
+          {panel(
+            "activities",
+            <>
+              {notice}
+              <PlacesCard
+                trip={trip}
+                members={members}
+                me={me}
+                isOrganizer={isOrganizer}
+                data={data}
+                onChanged={reload}
+                exploreHref={exploreHref}
+                onAddToItinerary={
+                  itineraryOpen
+                    ? (p) => {
+                        setPrefill((prev) => ({ title: p.title, url: p.url, nonce: (prev?.nonce ?? 0) + 1 }));
+                        onTabChange("itinerary");
+                      }
+                    : undefined
+                }
+              />
+            </>,
+          )}
+          {panel(
+            "votes",
+            <>
+              {notice}
+              <DecisionRoom
+                trip={trip}
+                members={members}
+                me={me}
+                isOrganizer={isOrganizer}
+                data={data}
+                plans={plans}
+                onChanged={reload}
+                exploreHref={exploreHref}
+                plansHref={`/trips/${trip.id}?tab=itinerary#plans-heading`}
+              />
+            </>,
+          )}
+          {panel(
+            "budget",
+            <>
+              {notice}
+              <BudgetCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} budget={budget} money={money} onChanged={reload} onTripChanged={onTripChanged} />
+              <ExpensesCard
+                trip={trip}
+                members={members}
+                me={me}
+                isOrganizer={isOrganizer}
+                money={money}
+                onChanged={reload}
+                onTripChanged={onTripChanged}
+                budgetLocked={trip.budget_minor !== null || budget.items.length > 0}
+              />
+            </>,
+          )}
+          {panel(
+            "bookings",
+            <>
+              {notice}
+              <BookingsPanel proposals={data.proposals} exploreHref={exploreHref} votesHref={`/trips/${trip.id}?tab=votes`} />
+            </>,
+          )}
+        </>
+      )}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { joinAs } from "./helpers";
+import { joinAs, openTab } from "./helpers";
 
 test.use({ actionTimeout: 10_000 });
 
@@ -39,16 +39,20 @@ test("the group votes on an activity, a destination and a plan, and the organize
   const inviteUrl = await startTripFromPlan(org, "Maya");
   const friend = await joinAs(browser, inviteUrl, "Leo");
   const friendPage = friend.page;
+  await openTab(org, "Votes");
+  await openTab(friendPage, "Votes");
 
   await expect(votes(org)).toContainText("Everyone votes. Nothing is final until the organizer decides.");
 
-  // The friend suggests an activity from Explore; it is a normal proposal.
+  // The friend suggests an activity from Explore (reached from the Activities tab); it is a normal proposal.
+  await openTab(friendPage, "Activities");
   await friendPage.getByRole("link", { name: "Find activities" }).click();
   await friendPage.getByLabel("Destination").selectOption({ label: "Lisbon" });
   const tile = "Tile museum visit";
   await friendPage.getByRole("button", { name: `Suggest to the group: ${tile}` }).click();
   await expect(friendPage.getByRole("button", { name: `Already suggested: ${tile}` })).toBeDisabled();
   await friendPage.getByRole("link", { name: "Back to the trip" }).click();
+  await openTab(friendPage, "Votes");
 
   // Both members suggest a destination: the server supplies the title.
   await votes(org).getByLabel("Suggest somewhere to go").selectOption({ label: "Tokyo, Japan" });
@@ -75,18 +79,24 @@ test("the group votes on an activity, a destination and a plan, and the organize
   // A plan: everyone votes in the Votes panel or on the plan itself; the organizer sees the tally next to Apply.
   await friendPage.getByRole("button", { name: "Vote interested on Lisbon: Balanced" }).first().click();
   const orgPlans = plansOf(org);
+  await openTab(org, "Itinerary");
   await expect(orgPlans.getByTestId("plan-votes")).toContainText("Interested 1 · Maybe 0 · Skip 0");
   await orgPlans.getByRole("button", { name: "Vote skip on Lisbon: Balanced" }).click();
+  await openTab(friendPage, "Itinerary");
   await expect(plansOf(friendPage).getByTestId("plan-votes")).toContainText("Interested 1 · Maybe 0 · Skip 1");
+  await openTab(friendPage, "Votes");
   await expect(roomItem(friendPage, "Lisbon: Balanced")).toContainText("Interested 1 · Maybe 0 · Skip 1");
 
   // A member cannot finalize anything.
   await expect(votes(friendPage).getByRole("button", { name: /^Confirm / })).toHaveCount(0);
   await expect(votes(friendPage).getByRole("button", { name: /^Reject / })).toHaveCount(0);
   await expect(votes(friendPage).getByRole("link", { name: /Review and apply/ })).toHaveCount(0);
+  await openTab(friendPage, "Itinerary");
   await expect(plansOf(friendPage).getByRole("button", { name: /^Apply / })).toHaveCount(0);
+  await openTab(friendPage, "Votes");
 
   // The organizer confirms the activity and the destination.
+  await openTab(org, "Votes");
   await orgTile.getByRole("button", { name: `Confirm ${tile}` }).click();
   await expect(roomItem(org, tile)).toHaveCount(0);
   await expect(votes(friendPage).getByTestId("room-decided-item").filter({ hasText: tile })).toContainText("Confirmed");
@@ -99,12 +109,14 @@ test("the group votes on an activity, a destination and a plan, and the organize
   await expect(votes(friendPage).getByTestId("room-decided-item").filter({ hasText: tile })).toContainText("Interested 2 · Maybe 0 · Skip 0");
   await expect(votes(friendPage).getByRole("button", { name: `Vote skip on ${tile}` })).toHaveCount(0);
   // The organizer applies the plan: that is its finalization, with the tally kept read-only.
+  await openTab(org, "Itinerary");
   await orgPlans.getByRole("button", { name: "Apply Lisbon: Balanced to trip" }).click();
   await orgPlans.getByRole("button", { name: "Confirm applying Lisbon: Balanced" }).click();
   await expect(orgPlans.getByTestId("plan-status")).toContainText("Applied");
   await expect(orgPlans.getByTestId("plan-votes")).toContainText("Final tally");
   await expect(orgPlans.getByTestId("plan-votes")).toContainText("Interested 1 · Maybe 0 · Skip 1");
   await expect(orgPlans.getByRole("button", { name: "Vote interested on Lisbon: Balanced" })).toHaveCount(0);
+  await openTab(org, "Votes");
   await expect(votes(friendPage).getByTestId("room-decided-item").filter({ hasText: "Lisbon: Balanced" })).toContainText("Applied");
 
   // Nothing private shows up in the room.
@@ -123,6 +135,7 @@ test("a voting error is explained kindly and the room explains itself when empty
   await org.getByLabel("Your name").fill("Maya");
   await org.getByRole("button", { name: "Create trip" }).click();
   await expect(org.getByTestId("trip-name")).toHaveText("Quiet trip");
+  await openTab(org, "Votes");
   await expect(votes(org).getByTestId("room-empty")).toContainText("Nothing to vote on yet");
   await expect(votes(org).getByRole("link", { name: "browse Explore" })).toHaveAttribute("href", /\/explore\?trip=/);
   await expect(votes(org).getByRole("link", { name: "build a plan" })).toHaveAttribute("href", "/plan");

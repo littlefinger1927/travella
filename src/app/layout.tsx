@@ -50,7 +50,7 @@ function Wordmark() {
         <circle cx="17" cy="10" r="9" fill="#12A39A" />
         <circle cx="24" cy="10" r="9" fill="#8B4FB8" />
       </svg>
-      <span className="display text-xl text-ink">Travella</span>
+      <span className="display text-xl text-ink max-[380px]:hidden">Travella</span>
     </Link>
   );
 }
@@ -59,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="page flex h-16 shrink-0 items-center justify-between gap-4">
+        <header className="page flex h-16 shrink-0 items-center justify-between gap-2 sm:gap-4">
           <Wordmark />
           <PrimaryNav />
         </header>

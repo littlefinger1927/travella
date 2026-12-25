@@ -50,8 +50,7 @@ export default function MyTripsPage() {
         <div className="panel mt-8 max-w-xl" data-testid="my-trips-empty">
           <h2 className="display text-2xl">No trips yet</h2>
           <p className="mt-2 text-ink-soft">
-            Trips you start or join show up here. They live in this browser, so if you joined from a friend&apos;s invite
-            link on another device, open that link again.
+            Trips you start or join show up here. They are saved in this browser only.
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link href="/plan" className="btn btn-primary">

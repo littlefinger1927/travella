@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs, joinAs, lockMay3to4 } from "./helpers";
+import { createTripAs, joinAs, lockMay3to4, openTab } from "./helpers";
 
 const card = (page: import("@playwright/test").Page, title: string) =>
   page.getByTestId("activity-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
@@ -76,13 +76,15 @@ test("in a trip, members suggest and the organizer adds to the budget and itiner
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
   await lockMay3to4(org.page);
 
-  // The organizer opens Explore from the trip.
+  // The organizer opens Explore from the trip's Activities tab.
+  await openTab(org.page, "Activities");
   await org.page.getByRole("link", { name: "Find activities" }).click();
   await expect(org.page).toHaveURL(/\/explore\?trip=/);
   await expect(org.page.getByTestId("trip-mode-note")).toContainText("add it straight to the trip");
   await org.page.getByLabel("Destination").selectOption({ label: "Lisbon" });
 
   // The friend opens it too: they can suggest but not add.
+  await openTab(friend.page, "Activities");
   await friend.page.getByRole("link", { name: "Find activities" }).click();
   await expect(friend.page.getByTestId("trip-mode-note")).toContainText("The organizer can add it to the trip");
   await friend.page.getByLabel("Destination").selectOption({ label: "Lisbon" });
@@ -95,6 +97,8 @@ test("in a trip, members suggest and the organizer adds to the budget and itiner
   // It is a normal proposal in Places for both, with its sample price line.
   await friend.page.getByRole("link", { name: "Back to the trip" }).click();
   await org.page.getByRole("link", { name: "Back to the trip" }).click();
+  await openTab(friend.page, "Activities");
+  await openTab(org.page, "Activities");
   for (const p of [friend.page, org.page]) {
     const proposal = p.getByTestId("proposal").filter({ hasText: tile });
     await expect(proposal).toBeVisible();
@@ -140,6 +144,7 @@ test("in a trip, members suggest and the organizer adds to the budget and itiner
 
   // Back in the trip: budget and itinerary reflect exactly that.
   await org.page.getByRole("link", { name: "Back to the trip" }).click();
+  await openTab(org.page, "Budget");
   const budget = org.page.getByRole("region", { name: "Budget", exact: true });
   const lines = budget.getByTestId("budget-item");
   await expect(lines).toHaveCount(2);
@@ -151,10 +156,12 @@ test("in a trip, members suggest and the organizer adds to the budget and itiner
   await expect(driveLine).toContainText("$900.00 per group");
   await expect(lines.filter({ hasText: picnic })).toHaveCount(0);
   await expect(budget.getByTestId("budget-dashboard")).toContainText(/Planned\s*\$1,040\.00/);
+  await openTab(org.page, "Itinerary");
   await expect(org.page.getByRole("region", { name: /Mon, May 3/ }).getByTestId("itinerary-item").filter({ hasText: pastry })).toContainText("10:30 am");
   await expect(org.page.getByRole("region", { name: /Tue, May 4/ }).getByTestId("itinerary-item").filter({ hasText: picnic })).toBeVisible();
 
   // The friend sees the same budget live.
+  await openTab(friend.page, "Budget");
   await expect(friend.page.getByRole("region", { name: "Budget", exact: true }).getByTestId("budget-item")).toHaveCount(2);
 
   await org.ctx.close();

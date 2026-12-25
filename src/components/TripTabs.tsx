@@ -55,6 +55,7 @@ export function TripTabs({ tab, onSelect, counts = {} }: Props) {
               }`}
             >
               {t.label}
+              {c && " "}
               {c && c.n > 0 && (
                 <span className="tnum rounded-full bg-mist px-1.5 text-xs font-semibold text-ink-soft">
                   {c.n}

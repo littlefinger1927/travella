@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { joinAs, lockMay3to4 } from "./helpers";
+import { joinAs, lockMay3to4, openTab } from "./helpers";
 
 const TEMPLATE_NOTE = "Suggested replacement from a saved plan (sample estimate)";
 
@@ -33,6 +33,7 @@ async function tripFromPlan(browser: import("@playwright/test").Browser) {
   await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
   const inviteUrl = await page.getByTestId("invite-link").inputValue();
   await lockMay3to4(page);
+  await openTab(page, "Itinerary");
   const plans = page.getByRole("region", { name: "Plans", exact: true });
   await plans.getByRole("button", { name: "Apply Lisbon: Balanced to trip" }).click();
   await plans.getByRole("button", { name: "Confirm applying Lisbon: Balanced" }).click();
@@ -44,9 +45,10 @@ const cents = (text: string) => Number(text.replace(/[^0-9]/g, ""));
 
 /** The planner activities line in the Budget section, in cents (null when there is none). */
 async function activitiesEstimate(page: Page): Promise<number | null> {
-  const line = page.getByRole("region", { name: "Budget", exact: true }).getByTestId("budget-item").filter({ hasText: "Planner estimate: Activities" });
+  // The Budget tab stays mounted (hidden) while the Itinerary tab is open, so read it without switching tabs.
+  const line = page.getByTestId("budget-item").filter({ hasText: "Planner estimate: Activities" });
   if ((await line.count()) === 0) return null;
-  const m = /\$([\d,]+\.\d{2}) per group/.exec(await line.innerText());
+  const m = /\$([\d,]+\.\d{2}) per group/.exec((await line.textContent()) ?? "");
   return m ? cents(m[1]) : null;
 }
 
@@ -139,6 +141,7 @@ test("confirmed and hand-added items are kept, the access choices narrow the sug
   const page = org.page;
   const day = page.getByRole("region", { name: /Tue, May 4/ });
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
+  await openTab(friend.page, "Itinerary");
   const friendDay = friend.page.getByRole("region", { name: /Tue, May 4/ });
 
   // A hand-made item on the same day.
@@ -218,6 +221,7 @@ test("a day made by hand, and a trip without a plan, look exactly as before", as
   await page.getByRole("button", { name: "Create trip" }).click();
   await expect(page.getByTestId("trip-name")).toHaveText("No plan trip");
   await lockMay3to4(page);
+  await openTab(page, "Itinerary");
   await page.getByRole("button", { name: "Add an item on Mon, May 3" }).click();
   await page.getByRole("region", { name: "Itinerary", exact: true }).getByLabel("Title").fill("Walk");
   await page.getByRole("button", { name: "Add to day" }).click();

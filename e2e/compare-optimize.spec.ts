@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { cheapestReachable, describeReach, generatePlans, suggestSavings, type PlannerInput } from "../src/lib/planner";
 import { formatMoney } from "../src/lib/money";
+import { openTab } from "./helpers";
 
 test.use({ actionTimeout: 10_000 });
 
@@ -282,6 +283,7 @@ test("on a trip, up to three proposed plans can be compared with their votes, an
   const saved = await friend.rpc("save_plan_proposals", { p_trip: page.url().split("/").pop()!, p_preferences: null, p_plans: more });
   expect(saved.error).toBeNull();
   await page.reload();
+  await openTab(page, "Itinerary");
 
   const plans = page.getByRole("region", { name: "Plans", exact: true });
   await expect(plans.getByTestId("plan-proposal")).toHaveCount(4);
@@ -323,6 +325,7 @@ test("a plan adjusted with the optimizer can start a trip, and the trip holds th
   await page.getByLabel("Your name (for the trip)").fill("Maya");
   await card.getByRole("button", { name: /^Start a trip with / }).click();
   await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await openTab(page, "Itinerary");
   const proposal = page.getByRole("region", { name: "Plans", exact: true }).getByTestId("plan-proposal");
   await expect(proposal).toHaveCount(1);
   await expect(proposal).toContainText(total);

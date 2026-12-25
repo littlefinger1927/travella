@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { generatePlans } from "../src/lib/planner";
-import { joinAs, lockMay3to4 } from "./helpers";
+import { joinAs, lockMay3to4, openTab } from "./helpers";
 
 const DIET = /vegetarian|vegan|halal|kosher|gluten|allerg/i;
 
@@ -136,6 +136,7 @@ test("a visitor starts a trip from a plan with reminders off; nothing about thei
   await expect(page.getByTestId("trip-name")).toHaveText("Lisbon: Balanced");
   const inviteUrl = await page.getByTestId("invite-link").inputValue();
 
+  await openTab(page, "Itinerary");
   const plans = page.getByRole("region", { name: "Plans", exact: true });
   const proposal = plans.getByTestId("plan-proposal");
   await expect(proposal).toHaveCount(1);
@@ -165,6 +166,7 @@ test("a visitor starts a trip from a plan with reminders off; nothing about thei
 
   // A friend sees it, with no way to apply or dismiss it, and no dietary wording either.
   const friend = await joinAs(browser, inviteUrl, "Leo");
+  await openTab(friend.page, "Itinerary");
   const friendPlans = friend.page.getByRole("region", { name: "Plans", exact: true });
   await expect(friendPlans.getByTestId("plan-proposal")).toContainText("Lisbon: Balanced");
   await expect(friendPlans.getByRole("button", { name: /^Apply / })).toHaveCount(0);
@@ -175,6 +177,7 @@ test("a visitor starts a trip from a plan with reminders off; nothing about thei
   // Locked dates, then apply. The budget is set only because the organizer ticked the box and sees the amount.
   const orgPlans = page.getByRole("region", { name: "Plans", exact: true });
   await lockMay3to4(page);
+  await openTab(page, "Itinerary");
   await orgPlans.getByRole("button", { name: "Apply Lisbon: Balanced to trip" }).click();
   const panel = orgPlans.getByRole("group", { name: "Apply Lisbon: Balanced?" });
   await expect(panel).toContainText("budget estimates");
@@ -188,11 +191,13 @@ test("a visitor starts a trip from a plan with reminders off; nothing about thei
   await expect(orgPlans.getByTestId("plan-status")).toContainText("Applied");
 
   // Budget: planner estimates are labelled as estimates. Itinerary: items carry the server's fixed note.
+  await openTab(page, "Budget");
   const orgBudget = page.getByRole("region", { name: "Budget", exact: true });
   await expect(orgBudget.getByTestId("budget-summary")).toContainText(`$${Number(budget).toLocaleString("en-US")}.00`);
   const flights = orgBudget.getByTestId("budget-item").filter({ hasText: "Planner estimate: Flights" });
   await expect(flights).toBeVisible();
   await expect(flights).toContainText("Sample estimate from a plan");
+  await openTab(page, "Itinerary");
   const itinerary = page.getByRole("region", { name: "Itinerary", exact: true });
   expect(await itinerary.getByTestId("itinerary-item").count()).toBeGreaterThan(0);
   await expect(itinerary.getByText('From the plan "Lisbon: Balanced" saved by Maya (sample estimate)').first()).toBeVisible();
@@ -201,6 +206,7 @@ test("a visitor starts a trip from a plan with reminders off; nothing about thei
   // Applying again is impossible, and the friend sees it applied live.
   await expect(orgPlans.getByRole("button", { name: /^Apply / })).toHaveCount(0);
   await expect(friendPlans.getByTestId("plan-status")).toContainText("Applied", { timeout: 15000 });
+  await openTab(friend.page, "Budget");
   await expect(friend.page.getByRole("region", { name: "Budget", exact: true }).getByTestId("budget-item").filter({ hasText: "Planner estimate: Flights" })).toBeVisible();
 
   await ctx.close();
@@ -219,6 +225,7 @@ test("with the reminders box ticked, the food reminder is saved in the plan", as
   await card.getByRole("button", { name: /^Start a trip with / }).click();
   const sent = (await saveRequest).postData() ?? "";
   await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await openTab(page, "Itinerary");
   expect(sent).toMatch(/vegetarian options/);
   // Even then the saved answers (preferences) carry no dietary values.
   expect(sent).not.toMatch(/"dietary"/);
@@ -237,6 +244,7 @@ test("the organizer can dismiss a plan and clear dismissed plans", async ({ brow
   await page.getByLabel("Your name (for the trip)").fill("Maya");
   await page.getByTestId("plan-card").filter({ hasText: "Lisbon: Lean" }).getByRole("button", { name: /^Start a trip with / }).click();
   await page.waitForURL(/\/trips\/[0-9a-f-]{36}$/);
+  await openTab(page, "Itinerary");
   const plans = page.getByRole("region", { name: "Plans", exact: true });
   await expect(plans.getByRole("button", { name: /Clear dismissed/ })).toHaveCount(0);
   await plans.getByRole("button", { name: "Dismiss Lisbon: Lean", exact: true }).click();
