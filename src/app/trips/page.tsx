@@ -4,19 +4,34 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { loadMyTrips, type MyTripsResult } from "@/lib/myTripsApi";
 import { MY_TRIPS_LIMIT, STATUS_TEXT, tripDatesText } from "@/lib/myTrips";
+import { claimPendingTransfer } from "@/lib/account";
+import { useAccountEmail, useSessionUserId } from "@/lib/sessionUser";
 
+/** Keyed by person: when someone signs in or out, here or in another tab, the list starts again. */
 export default function MyTripsPage() {
+  const userId = useSessionUserId();
+  return <MyTrips key={userId ?? "nobody"} ready={userId !== undefined} />;
+}
+
+function MyTrips({ ready }: { ready: boolean }) {
   const [result, setResult] = useState<MyTripsResult | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [pending, setPending] = useState(false);
+  const account = useAccountEmail();
   const retry = useCallback(() => {
     setFailed(false);
     setAttempt((n) => n + 1);
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
-    loadMyTrips()
+    claimPendingTransfer()
+      .then((transfer) => {
+        if (active) setPending(transfer === "failed");
+        return loadMyTrips();
+      })
       .then((r) => {
         if (active) setResult(r);
       })
@@ -28,12 +43,22 @@ export default function MyTripsPage() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, ready]);
 
   return (
     <main className="page flex-1 pb-20">
       <h1 className="display mt-2 text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">My Trips</h1>
-      <p className="mt-3 max-w-[34rem] text-ink-soft">The trips you are part of on this browser.</p>
+      <p className="mt-3 max-w-[34rem] text-ink-soft">
+        {account ? "The trips in your account." : "The trips you are part of on this browser."}
+      </p>
+      {pending && (
+        <p className="note mt-4 max-w-[34rem]" role="status">
+          Some earlier trips haven&apos;t moved into your account yet.{" "}
+          <button type="button" onClick={retry} className="-my-3 py-3 underline">
+            Try again
+          </button>
+        </p>
+      )}
 
       {failed ? (
         <div className="mt-8 max-w-xl">
@@ -50,7 +75,7 @@ export default function MyTripsPage() {
         <div className="panel mt-8 max-w-xl" data-testid="my-trips-empty">
           <h2 className="display text-2xl">No trips yet</h2>
           <p className="mt-2 text-ink-soft">
-            Trips you start or join show up here. They are saved in this browser only.
+            Trips you start or join show up here.{!account && " They are saved in this browser only."}
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link href="/plan" className="btn btn-primary">
@@ -92,11 +117,15 @@ export default function MyTripsPage() {
         </>
       )}
 
-      <p className="mt-10 max-w-[34rem] text-sm text-ink-soft">
-        There are no accounts yet. Your trips are tied to this browser session, so clearing this site&apos;s data means
-        you lose access to them here, and nothing can bring them back. An invite link lets you join again, but as a new
-        member, not as the person you were. Keep each trip&apos;s invite link somewhere safe.
-      </p>
+      {account === null && (
+        <p className="mt-10 max-w-[34rem] text-sm text-ink-soft">
+          Your trips are tied to this browser.{" "}
+          <Link href="/account" className="py-3.5 underline">
+            Sign in
+          </Link>{" "}
+          to keep them if you clear it or switch devices.
+        </p>
+      )}
     </main>
   );
 }

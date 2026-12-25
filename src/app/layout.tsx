@@ -44,13 +44,13 @@ export const viewport: Viewport = {
 
 function Wordmark() {
   return (
-    <Link href="/" aria-label="Travella home" className="inline-flex items-center gap-2.5 no-underline">
+    <Link href="/" aria-label="Travella home" className="inline-flex min-h-11 items-center gap-2.5 no-underline">
       <svg width="34" height="20" viewBox="0 0 34 20" aria-hidden>
         <circle cx="10" cy="10" r="9" fill="#F08A24" />
         <circle cx="17" cy="10" r="9" fill="#12A39A" />
         <circle cx="24" cy="10" r="9" fill="#8B4FB8" />
       </svg>
-      <span className="display text-xl text-ink max-[380px]:hidden">Travella</span>
+      <span className="display text-xl text-ink max-[460px]:hidden">Travella</span>
     </Link>
   );
 }
@@ -59,7 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="page flex h-16 shrink-0 items-center justify-between gap-2 sm:gap-4">
+        <header className="page flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-2 sm:gap-x-4">
           <Wordmark />
           <PrimaryNav />
         </header>

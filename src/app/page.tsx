@@ -113,7 +113,7 @@ export default function Home() {
       <section className="grid items-center gap-8 border-t border-line py-16 lg:grid-cols-2 lg:gap-16 lg:py-24">
         <div>
           <h2 className={h2}>Friends join with one link and a name.</h2>
-          <p className="mt-5 max-w-[26rem] text-lg text-ink-soft">No accounts. No app to install.</p>
+          <p className="mt-5 max-w-[26rem] text-lg text-ink-soft">Accounts are optional. No app to install.</p>
         </div>
         <div className="panel flex flex-col gap-4 !p-6" aria-hidden>
           <p className="display text-xl">Invite friends</p>

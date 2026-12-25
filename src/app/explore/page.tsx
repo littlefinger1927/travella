@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalSto
 import { ActivityCard, type TripActions } from "@/components/explore/ActivityCard";
 import { ExploreBanner } from "@/components/explore/ExploreBanner";
 import { ProviderSection } from "@/components/explore/ProviderSection";
+import { claimPendingTransfer } from "@/lib/account";
 import { headcountOf } from "@/lib/budget";
 import { itineraryDays } from "@/lib/itinerary";
 import {
@@ -28,6 +29,7 @@ import { friendlyError } from "@/lib/friendlyError";
 import { formatFullDay } from "@/lib/dateOverlap";
 import { ACTIVITIES, DESTINATIONS, getDestination } from "@/lib/planner/sampleData";
 import { INTERESTS, type Interest } from "@/lib/planner/types";
+import { useSessionUserId } from "@/lib/sessionUser";
 import { supabase } from "@/lib/supabase";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -66,9 +68,10 @@ type TripRow = {
   organizer_id: string;
 };
 type Member = { id: string; user_id: string };
+/** What was loaded, and for whom: another person must never see it. */
 type TripCtx =
-  | { tripId: string; mode: "trip"; trip: TripRow; members: Member[]; isOrganizer: boolean; ids: TripActivityIds }
-  | { tripId: string; mode: "plain"; reason: string };
+  | { tripId: string; userId: string | null; mode: "trip"; trip: TripRow; members: Member[]; isOrganizer: boolean; ids: TripActivityIds }
+  | { tripId: string; userId: string | null; mode: "plain"; reason: string };
 
 function Explore() {
   const searchParams = useSearchParams();
@@ -84,20 +87,22 @@ function Explore() {
   const savedSet = useMemo(() => new Set(saved), [saved]);
 
   // Trip mode ----------------------------------------------------------------------------------------
-  const [ctx, setCtx] = useState<TripCtx | null>(null);
+  const userId = useSessionUserId();
+  const [loadedCtx, setCtx] = useState<TripCtx | null>(null);
   const [reloads, setReloads] = useState(0);
   const [busy, setBusy] = useState(false);
+  const ctx = loadedCtx && loadedCtx.tripId === tripId && loadedCtx.userId === userId ? loadedCtx : null;
   const [message, setMessage] = useState<{ id: string; text: string; error: boolean } | null>(null);
 
   useEffect(() => {
-    if (!tripId) return;
+    if (!tripId || userId === undefined) return;
     let active = true;
     (async () => {
-      const plain = (reason: string): TripCtx => ({ tripId, mode: "plain", reason });
+      const plain = (reason: string): TripCtx => ({ tripId, userId, mode: "plain", reason });
       try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const uid = sessionData.session?.user.id ?? null;
-        if (!uid) {
+        // Just signed in: the trip may still be on its way into the account.
+        await claimPendingTransfer();
+        if (!userId) {
           if (active) setCtx(plain("You're not signed in to that trip on this device, so you're browsing activities only."));
           return;
         }
@@ -110,25 +115,25 @@ function Explore() {
         const { data: m, error: membersError } = await supabase.from("members").select("id, user_id").eq("trip_id", tripId);
         if (membersError) throw membersError;
         const members = (m ?? []) as Member[];
-        if (!members.some((x) => x.user_id === uid)) {
+        if (!members.some((x) => x.user_id === userId)) {
           if (active) setCtx(plain("You're not a member of that trip, so you're browsing activities only."));
           return;
         }
         const ids = await loadTripActivityIds(tripId);
-        if (active) setCtx({ tripId, mode: "trip", trip: t as TripRow, members, isOrganizer: (t as TripRow).organizer_id === uid, ids });
+        if (active) setCtx({ tripId, userId, mode: "trip", trip: t as TripRow, members, isOrganizer: (t as TripRow).organizer_id === userId, ids });
       } catch (err) {
         console.error("Could not load the trip for Explore", err);
-        if (active) setCtx((prev) => prev ?? plain("We couldn't load that trip, so you're browsing activities only."));
+        if (active) setCtx((prev) => prev && prev.tripId === tripId && prev.userId === userId ? prev : plain("We couldn't load that trip, so you're browsing activities only."));
       }
     })();
     return () => {
       active = false;
     };
-  }, [tripId, reloads]);
+  }, [tripId, userId, reloads]);
 
-  const tripLoading = tripId !== null && ctx?.tripId !== tripId;
-  const trip = ctx && ctx.tripId === tripId && ctx.mode === "trip" ? ctx : null;
-  const tripNote = ctx && ctx.tripId === tripId && ctx.mode === "plain" ? ctx.reason : null;
+  const tripLoading = tripId !== null && ctx === null;
+  const trip = ctx?.mode === "trip" ? ctx : null;
+  const tripNote = ctx?.mode === "plain" ? ctx.reason : null;
   const open = trip ? trip.trip.status === "planning" || trip.trip.status === "locked" : false;
   const tripPeople = trip ? headcountOf(trip.members, trip.trip.group_size) : 1;
   const people = trip ? tripPeople : (filters.groupSize ?? 1);
@@ -388,7 +393,7 @@ function Explore() {
                 saved={savedSet.has(a.id)}
                 onToggleSaved={() => toggleSaved(a.id)}
                 trip={tripActions(a.id)}
-                message={message && message.id === a.id ? message : null}
+                message={trip && message && message.id === a.id ? message : null}
               />
             ))}
           </ul>

@@ -63,3 +63,14 @@ Optional. With none of these set, Explore shows sample activities only and says 
 - `VIATOR_USE_SANDBOX=true`: use Viator's sandbox (leave unset in production).
 - `TRUSTED_PROXY_HOPS`: the number of trusted proxies in front of the app (for example `1` behind one load balancer that appends the client address). Left at 0, the search route ignores `X-Forwarded-For` and treats every caller as unknown: they share a strict bucket for real provider calls (and the app logs one warning in production when a partner is configured). Never set it higher than the real number of proxies: a caller could then choose their own bucket.
 - The search route's rate limiter and cache live in one server instance's memory. With several instances or serverless, each has its own, so use a shared limiter (for example Redis or your host's firewall rate limits) in production.
+
+## Email sign-in
+
+On the hosted Supabase project:
+
+1. **Authentication > Providers > Email**: enabled, with **Confirm email** on. Without it someone could claim another person's address. In the same panel set **Email OTP length** to `6` (the app only accepts 6 digits) and **Email OTP expiration** to `3600` seconds.
+2. **Authentication > Email Templates**: put `supabase/templates/sign_in_code.html` in "Magic Link" and `change_email_code.html` in "Change Email Address", so the mail shows the code.
+3. **Project Settings > Authentication > SMTP**: add your own email sender. The built-in one only suits testing and will not reach most people.
+4. **Authentication > Rate Limits**: check the email limit suits your traffic. The raised values in `supabase/config.jsonc` are for local tests only.
+
+Supabase also keeps a minimum interval between emails to the same person, about 60 seconds on a hosted project (1 second in `supabase/config.jsonc`, for tests). Someone who taps "Resend code" sooner is told to wait a minute, and the code they already have keeps working.

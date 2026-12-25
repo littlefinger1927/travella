@@ -26,6 +26,12 @@ describe("ensureGuestSession", () => {
     expect(auth.signInAnonymously).not.toHaveBeenCalled();
   });
 
+  it("throws a failed refresh instead of replacing the person with a new guest", async () => {
+    auth.getSession.mockResolvedValue({ data: { session: null }, error: new Error("refresh failed") });
+    await expect(ensureGuestSession()).rejects.toThrow("refresh failed");
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
   it("signs in exactly as before when no site key is set", async () => {
     vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
     await expect(ensureGuestSession()).resolves.toBe("u1");

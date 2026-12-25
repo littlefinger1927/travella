@@ -5,7 +5,7 @@ import { createTripAs, joinAs, lockMay3to4, openTab, type TripTabName } from "./
 test.use({ actionTimeout: 10_000 });
 
 const TABS: TripTabName[] = ["Overview", "Itinerary", "Activities", "Votes", "Budget", "Bookings"];
-const STATIC_ROUTES = ["/", "/plan", "/destinations", "/explore", "/credits", "/trips", "/trips/new", "/join/not-a-real-code", "/no-such-page"];
+const STATIC_ROUTES = ["/", "/plan", "/destinations", "/explore", "/credits", "/trips", "/trips/new", "/account", "/join/not-a-real-code", "/no-such-page"];
 
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -52,7 +52,7 @@ test.describe("phone width (390px)", () => {
     // The nav: three links, each at least 44px tall, current page marked.
     await page.goto("/trips");
     const nav = page.getByRole("navigation", { name: "Main" });
-    for (const name of ["My Trips", "Plan a trip", "Explore"]) {
+    for (const name of ["My Trips", "Plan a trip", "Explore", "Sign in"]) {
       const box = await nav.getByRole("link", { name }).boundingBox();
       expect(box!.height, name).toBeGreaterThanOrEqual(44);
     }

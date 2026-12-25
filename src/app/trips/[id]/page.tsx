@@ -5,7 +5,9 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Avatar, AvatarStack } from "@/components/Avatar";
 import { DecideSection } from "@/components/DecideSection";
+import { claimPendingTransfer } from "@/lib/account";
 import { formatFullDay, formatRange } from "@/lib/dateOverlap";
+import { useSessionUserId } from "@/lib/sessionUser";
 import { parseTab, type TripTab } from "@/lib/tripTabs";
 
 type Trip = {
@@ -87,6 +89,8 @@ function TripHome() {
           setState("denied");
           return;
         }
+        // Just signed in: this trip may still be on its way into the account.
+        await claimPendingTransfer();
         const { data: sessionData } = await supabase.auth.getSession();
         const uid = sessionData.session?.user.id ?? null;
         if (!uid) {
@@ -148,11 +152,7 @@ function TripHome() {
   }
 
   if (state === "loading") {
-    return (
-      <main className="page flex-1 py-10 text-ink-soft" role="status">
-        Loading your trip...
-      </main>
-    );
+    return <Loading />;
   }
   if (state === "error") {
     return (
@@ -321,16 +321,24 @@ function TripHome() {
   );
 }
 
+function Loading() {
+  return (
+    <main className="page flex-1 py-10 text-ink-soft" role="status">
+      Loading your trip...
+    </main>
+  );
+}
+
+/** Keyed by person: when someone signs in or out, here or in another tab, nothing of the last one stays. */
+function TripForUser() {
+  const userId = useSessionUserId();
+  return userId === undefined ? <Loading /> : <TripHome key={userId ?? "nobody"} />;
+}
+
 export default function Page() {
   return (
-    <Suspense
-      fallback={
-        <main className="page flex-1 py-10 text-ink-soft" role="status">
-          Loading your trip...
-        </main>
-      }
-    >
-      <TripHome />
+    <Suspense fallback={<Loading />}>
+      <TripForUser />
     </Suspense>
   );
 }

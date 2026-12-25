@@ -1,5 +1,7 @@
 # Travella: handoff report (end of Plan 5, milestone 6)
 
+**Update, 2026-12-25:** optional email-code accounts and trip recovery were added after this report (branch `accounts-recovery`; see `docs/superpowers/specs/2026-12-25-accounts-recovery-design.md`). Where this report says there are no accounts, that is out of date. Trip settings, deletion, account deletion and a privacy page are still to be built.
+
 Written for the owner. It describes the repo as it is at the end of M6 (branch `plan-5-m6-integration`, built on `main` at `66f02bd`). Where something was not verified, it says so.
 
 Travella is a group-trip planner. A person starts a trip, shares an invite link, and friends join with just a name. Nobody needs an account: each browser gets an anonymous guest session.
