@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs, joinAs } from "./helpers";
+import { createTripAs, joinAs, openTab } from "./helpers";
 
 test("a group records expenses and settles up, live", async ({ browser }) => {
   const org = await createTripAs(browser, "Lisbon weekend", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
   await expect(org.page.getByTestId("members")).toContainText("Leo");
+  await openTab(org.page, "Budget");
+  await openTab(friend.page, "Budget");
   const orgExp = org.page.getByRole("region", { name: "Expenses", exact: true });
   const friendExp = friend.page.getByRole("region", { name: "Expenses", exact: true });
 
@@ -93,6 +95,8 @@ test("the organizer can pick the currency before any money is recorded", async (
   const org = await createTripAs(browser, "Tokyo trip", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
   await expect(org.page.getByTestId("members")).toContainText("Leo");
+  await openTab(org.page, "Budget");
+  await openTab(friend.page, "Budget");
   const exp = org.page.getByRole("region", { name: "Expenses", exact: true });
   const friendExp = friend.page.getByRole("region", { name: "Expenses", exact: true });
 
@@ -119,6 +123,7 @@ test("the organizer can pick the currency before any money is recorded", async (
 
 test("the form explains what is wrong before sending anything", async ({ browser }) => {
   const org = await createTripAs(browser, "Checks trip", "Maya");
+  await openTab(org.page, "Budget");
   const exp = org.page.getByRole("region", { name: "Expenses", exact: true });
   const add = exp.getByRole("button", { name: "Add expense" });
 
@@ -148,6 +153,7 @@ test("the form explains what is wrong before sending anything", async ({ browser
 
 test("an outsider with a trip link sees no expense data", async ({ browser }) => {
   const org = await createTripAs(browser, "Private money", "Maya");
+  await openTab(org.page, "Budget");
   const exp = org.page.getByRole("region", { name: "Expenses", exact: true });
   await exp.getByLabel("What was it for?").fill("Secret dinner");
   await exp.getByLabel("Amount").fill("42");

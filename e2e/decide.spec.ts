@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs, joinAs, toggleDays } from "./helpers";
+import { createTripAs, joinAs, openTab, toggleDays } from "./helpers";
 
 test("a group finds dates, votes on options, locks dates and confirms a proposal", async ({ browser }) => {
   const org = await createTripAs(browser, "Lisbon weekend", "Maya");
@@ -46,6 +46,7 @@ test("a group finds dates, votes on options, locks dates and confirms a proposal
   await expect(friend.page.getByRole("button", { name: /Lock dates/ })).toHaveCount(0);
 
   // Places: the friend proposes, both vote, only the organizer can confirm.
+  await openTab(friend.page, "Activities");
   await friend.page.getByLabel("What is it?").fill("Alfama walking tour");
   await friend.page.getByLabel("Link (optional)").fill("https://example.com/tour");
   await friend.page.getByRole("button", { name: "Propose" }).click();
@@ -53,6 +54,7 @@ test("a group finds dates, votes on options, locks dates and confirms a proposal
   await expect(friend.page.getByRole("region", { name: "Places and activities" }).getByRole("button", { name: "Confirm Alfama walking tour" })).toHaveCount(0);
 
   await org.page.reload();
+  await openTab(org.page, "Activities");
   await expect(org.page.getByTestId("proposal")).toContainText("Proposed");
   await org.page.getByLabel("Reason for Alfama walking tour").fill("Good for the first morning");
   await org.page.getByRole("region", { name: "Places and activities" }).getByRole("button", { name: "Vote interested on Alfama walking tour" }).click();
@@ -94,6 +96,8 @@ test("members remove their own proposals and the organizer removes date options"
   await expect(friend.page.getByText("Date options")).toHaveCount(0);
 
   // Proposals: a member can remove their own, but not someone else's.
+  await openTab(org.page, "Activities");
+  await openTab(friend.page, "Activities");
   await org.page.getByLabel("What is it?").fill("Ribeira dinner");
   await org.page.getByRole("button", { name: "Propose" }).click();
   await friend.page.getByLabel("What is it?").fill("Pastel de nata tour");

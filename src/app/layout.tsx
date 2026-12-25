@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Bricolage_Grotesque, Public_Sans } from "next/font/google";
+import { PrimaryNav } from "@/components/PrimaryNav";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({
@@ -14,9 +15,31 @@ const body = Public_Sans({
   subsets: ["latin"],
 });
 
+const DESCRIPTION = "Plan group trips together: free days, votes, plans and a shared budget.";
+
+// Used only to turn the social preview image path into a full address. Set it to the real site address when hosted.
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: "TRAVELLA",
-  description: "Plan group trips together",
+  description: DESCRIPTION,
+  applicationName: "Travella",
+  openGraph: {
+    title: "Travella",
+    description: DESCRIPTION,
+    siteName: "Travella",
+    type: "website",
+    images: [{ url: "/photos/home-friends.jpg", width: 1600, height: 1067, alt: "Two friends sitting on a car roof, watching the sunset." }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Travella",
+    description: DESCRIPTION,
+    images: ["/photos/home-friends.jpg"],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1a39a3",
 };
 
 function Wordmark() {
@@ -27,7 +50,7 @@ function Wordmark() {
         <circle cx="17" cy="10" r="9" fill="#12A39A" />
         <circle cx="24" cy="10" r="9" fill="#8B4FB8" />
       </svg>
-      <span className="display text-xl text-ink">Travella</span>
+      <span className="display text-xl text-ink max-[380px]:hidden">Travella</span>
     </Link>
   );
 }
@@ -36,13 +59,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        <header className="page flex h-16 shrink-0 items-center justify-between gap-4">
+        <header className="page flex h-16 shrink-0 items-center justify-between gap-2 sm:gap-4">
           <Wordmark />
-          <nav aria-label="Main">
-            <Link href="/plan" className="inline-flex min-h-11 items-center font-semibold text-ink underline-offset-4 hover:underline">
-              Plan a trip
-            </Link>
-          </nav>
+          <PrimaryNav />
         </header>
         {children}
       </body>

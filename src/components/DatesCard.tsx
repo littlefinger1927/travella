@@ -301,7 +301,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                               onClick={() => run(() => lockDates(trip.id, f.start, f.end), "Could not lock the dates.", true)}
                               className="btn btn-quiet btn-small"
                             >
-                              Lock these dates
+                              Lock dates
                             </button>
                           )}
                         </div>
@@ -353,7 +353,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                           onClick={() => run(() => lockDates(trip.id, o.start_date, o.end_date), "Could not lock the dates.", true)}
                           className="btn btn-primary btn-small"
                         >
-                          Lock these dates
+                          Lock dates
                         </button>
                       )}
                       {(isOrganizer || o.created_by === me.id) &&

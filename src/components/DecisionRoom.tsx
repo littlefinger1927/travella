@@ -28,6 +28,8 @@ type Props = {
   onChanged: () => Promise<void>;
   /** The Explore page for this trip. */
   exploreHref: string;
+  /** Where the plans live (the Itinerary tab). */
+  plansHref: string;
 };
 
 const STATUS_TEXT = { open: "Open", confirmed: "Confirmed", rejected: "Rejected", applied: "Applied" } as const;
@@ -37,7 +39,7 @@ const STATUS_TEXT = { open: "Open", confirmed: "Confirmed", rejected: "Rejected"
  * with everyone's votes, and the organizer's Confirm and Reject. Nothing is final until the organizer
  * decides. It only shows votes and titles: never anyone's spend limits or preferences.
  */
-export function DecisionRoom({ trip, members, me, isOrganizer, data, plans, onChanged, exploreHref }: Props) {
+export function DecisionRoom({ trip, members, me, isOrganizer, data, plans, onChanged, exploreHref, plansHref }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState("");
@@ -131,9 +133,9 @@ export function DecisionRoom({ trip, members, me, isOrganizer, data, plans, onCh
               </>
             )}
             {isOrganizer && item.kind === "plan" && (
-              <a href="#plans-heading" className="btn btn-quiet btn-small" aria-label={`Review and apply ${item.title} in Plans`}>
+              <Link href={plansHref} className="btn btn-quiet btn-small" aria-label={`Review and apply ${item.title} in Plans`}>
                 Review and apply in Plans
-              </a>
+              </Link>
             )}
           </div>
         )}

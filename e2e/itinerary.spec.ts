@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs, joinAs, lockMay3to4 } from "./helpers";
+import { createTripAs, joinAs, lockMay3to4, openTab } from "./helpers";
 
 const LOCKED_NOTE = "The itinerary opens once the dates are locked.";
 
@@ -7,6 +7,8 @@ test("the itinerary stays closed until the dates are locked", async ({ browser }
   const org = await createTripAs(browser, "Early bird", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
 
+  await openTab(org.page, "Itinerary");
+  await openTab(friend.page, "Itinerary");
   await expect(org.page.getByRole("heading", { name: "Itinerary" })).toBeVisible();
   await expect(org.page.getByText(LOCKED_NOTE)).toBeVisible();
   await expect(org.page.getByRole("button", { name: /^Add an item on/ })).toHaveCount(0);
@@ -26,6 +28,8 @@ test("a group builds a schedule together, in order, live", async ({ browser }) =
   const org = await createTripAs(browser, "Lisbon weekend", "Maya");
   const friend = await joinAs(browser, org.inviteUrl, "Leo");
   await lockMay3to4(org.page);
+  await openTab(org.page, "Itinerary");
+  await openTab(friend.page, "Itinerary");
   await expect(friend.page.getByRole("heading", { name: "Mon, May 3" })).toBeVisible();
 
   // The organizer adds an untimed item first, then a timed one: the timed one is listed first.
@@ -96,6 +100,7 @@ test("a confirmed proposal can be added to the itinerary in one click", async ({
   const org = await createTripAs(browser, "Porto trip", "Maya");
   await lockMay3to4(org.page);
 
+  await openTab(org.page, "Activities");
   await org.page.getByLabel("What is it?").fill("Livraria Lello");
   await org.page.getByLabel("Link (optional)").fill("https://example.com/lello");
   await org.page.getByRole("button", { name: "Propose" }).click();

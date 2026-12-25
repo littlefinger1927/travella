@@ -39,6 +39,7 @@ export async function toggleDays(page: Page, days: string[]) {
 
 /** Organizer opens a date poll, marks two days, adds them as an option and locks them: May 3 to May 4, 2027. */
 export async function lockMay3to4(org: Page) {
+  await openTab(org, "Overview");
   await org.getByLabel("Window start").fill("2027-05-01");
   await org.getByLabel("Window end").fill("2027-05-10");
   await org.getByLabel("Trip length (nights)").fill("1");
@@ -48,4 +49,13 @@ export async function lockMay3to4(org: Page) {
   await org.getByRole("button", { name: "Add May 3 to May 4 as an option" }).click();
   await org.getByRole("button", { name: "Lock dates May 3 to May 4" }).first().click();
   await expect(org.getByTestId("dates-locked")).toHaveText("Dates locked: May 3 to May 4");
+}
+
+export type TripTabName = "Overview" | "Itinerary" | "Activities" | "Votes" | "Budget" | "Bookings";
+
+/** Open a trip tab (the tab's name may carry a count, so match its start) and wait until it is selected. */
+export async function openTab(page: Page, name: TripTabName) {
+  const tab = page.getByRole("tab", { name: new RegExp(`^${name}`) });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }

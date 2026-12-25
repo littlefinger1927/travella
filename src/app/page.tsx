@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { HeroCalendar } from "@/components/HeroCalendar";
+import { HomeMyTripsLink } from "@/components/HomeMyTripsLink";
 import { VoteSummary } from "@/components/VoteSummary";
 import { PHOTOS } from "@/lib/photos";
 import type { Vote } from "@/lib/tally";
@@ -43,6 +44,7 @@ export default function Home() {
             <Link href="/destinations" className="btn btn-quiet px-7 text-lg" style={{ minHeight: "3.25rem" }}>
               Find a destination
             </Link>
+            <HomeMyTripsLink />
           </div>
         </div>
         <div>
