@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { uniqueEmail, waitForCode } from "../helpers/mail";
 
@@ -41,4 +42,26 @@ export async function account(): Promise<SupabaseClient> {
   const { error } = await c.auth.verifyOtp({ email, token: await waitForCode(email), type: "email_change" });
   if (error) throw error;
   return c;
+}
+
+const container = process.env.TRAVELLA_DB_CONTAINER ?? "supabase_db_travella";
+
+/** SQL as the database owner, for setting up states no client can reach. */
+export const psql = (sql: string) =>
+  execFileSync("docker", ["exec", "-i", container, "psql", "-U", "postgres", "-d", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], {
+    input: sql,
+    encoding: "utf8",
+  }).trim();
+
+export const uidOf = async (c: SupabaseClient) => (await c.auth.getSession()).data.session!.user.id;
+
+export async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>) {
+  const { data, error } = await p;
+  if (error) throw error;
+  return data as NonNullable<T>;
+}
+
+export async function join(c: SupabaseClient, code: string, name: string) {
+  const { error } = await c.rpc("join_trip", { p_code: code, p_display_name: name });
+  if (error) throw error;
 }
