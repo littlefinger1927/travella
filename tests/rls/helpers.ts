@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { uniqueEmail, waitForCode } from "../helpers/mail";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -29,4 +30,15 @@ export async function createTrip(c: SupabaseClient, name = "Test trip", displayN
   });
   if (error) throw error;
   return data as { id: string; invite_code: string; organizer_id: string; name: string };
+}
+
+/** A client signed in as a permanent account: a guest upgraded with an emailed code. */
+export async function account(): Promise<SupabaseClient> {
+  const c = await guest();
+  const email = uniqueEmail("account");
+  const sent = await c.auth.updateUser({ email });
+  if (sent.error) throw sent.error;
+  const { error } = await c.auth.verifyOtp({ email, token: await waitForCode(email), type: "email_change" });
+  if (error) throw error;
+  return c;
 }
