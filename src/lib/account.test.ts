@@ -9,7 +9,7 @@ const { auth, rpc, ensureGuestSession } = vi.hoisted(() => ({
 vi.mock("./supabase", () => ({ supabase: { auth, rpc } }));
 vi.mock("./session", () => ({ ensureGuestSession }));
 
-import { accountMessage, claimPendingTransfer, confirmCode, isEmail, requestCode, signOut, TRANSFER_KEY } from "./account";
+import { accountMessage, claimPendingTransfer, confirmCode, deleteAccount, deletionMessage, isEmail, requestCode, signOut, TRANSFER_KEY } from "./account";
 import { CaptchaError } from "./captcha";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
@@ -249,6 +249,62 @@ describe("signOut", () => {
     auth.signOut.mockResolvedValue({ error: new AuthApiError("nope", 400, "bad") });
     await expect(signOut(true)).rejects.toThrow("nope");
     expect(store.has(TRANSFER_KEY)).toBe(false);
+  });
+});
+
+describe("deleteAccount", () => {
+  const deletes = () => rpc.mock.calls.filter((c) => c[0] === "delete_my_account").length;
+  const deadlock = { data: null, error: { code: "40P01", message: "deadlock detected" } };
+  beforeEach(() => rpc.mockResolvedValue({ data: null, error: null }));
+
+  it("deletes, drops any ticket and signs this browser out", async () => {
+    putTicket("s", "u");
+    await deleteAccount();
+    expect(rpc).toHaveBeenCalledWith("delete_my_account");
+    expect(store.has(TRANSFER_KEY)).toBe(false);
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("deletes nothing while trips are still waiting to move in", async () => {
+    session(false);
+    putTicket("s");
+    rpc.mockResolvedValue({ data: null, error: { message: "fetch failed" } });
+    await expect(deleteAccount()).rejects.toThrow("trips are still waiting");
+    expect(rpc).not.toHaveBeenCalledWith("delete_my_account");
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("tries once more after a database deadlock", async () => {
+    rpc.mockResolvedValueOnce(deadlock);
+    await deleteAccount();
+    expect(deletes()).toBe(2);
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it("gives up after a second deadlock, and stays signed in", async () => {
+    rpc.mockResolvedValue(deadlock);
+    const failed = await deleteAccount().catch((e: unknown) => e);
+    expect(deletes()).toBe(2);
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(deletionMessage(failed)).toContain("Nothing was deleted. Try again.");
+  });
+
+  it("finishes when an earlier attempt deleted the user but its reply was lost", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "not authenticated" } });
+    await deleteAccount();
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it("does not claim nothing was deleted when the reply never came", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "fetch failed" } });
+    const failed = await deleteAccount().catch((e: unknown) => e);
+    expect(deletionMessage(failed)).toContain("couldn't confirm");
+    expect(deletes()).toBe(1);
+  });
+
+  it("counts as done when only signing out fails", async () => {
+    auth.signOut.mockResolvedValue({ error: new AuthApiError("nope", 500, "unexpected_failure") });
+    await expect(deleteAccount()).resolves.toBeUndefined();
   });
 });
 

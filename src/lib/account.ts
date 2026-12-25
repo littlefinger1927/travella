@@ -159,6 +159,33 @@ export async function signOut(abandonTrips = false): Promise<"done" | "trips-wai
   return "done";
 }
 
+const WAITING = "Some earlier trips are still waiting to move into this account, so nothing was deleted. Try again in a moment.";
+
+/**
+ * Delete this account, or this guest, for good. Trips still waiting to move in are brought in first,
+ * so they go too.
+ */
+export async function deleteAccount(): Promise<void> {
+  if ((await claimPendingTransfer()) === "failed") throw new Error(WAITING);
+  let { error } = await supabase.rpc("delete_my_account");
+  // Two members of one trip deleting at the same moment can deadlock. The database rolls one back
+  // whole, so it is safe to run again.
+  if (error?.code === "40P01") ({ error } = await supabase.rpc("delete_my_account"));
+  // "not authenticated" from this function means the user is already gone: an earlier try worked.
+  if (error && !/not authenticated/.test(error.message)) throw error;
+  dropTicket();
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+  // The data is gone whatever happens to this request, so it must not be reported as a failure.
+  if (signOutError) console.error("Deleted, but signing out reported an error", signOutError);
+}
+
+export function deletionMessage(err: unknown): string {
+  const { code = "", message = "" } = (err ?? {}) as { code?: string; message?: string };
+  if (message === WAITING) return WAITING;
+  if (code === "40P01") return "Something else was changing one of your trips. Nothing was deleted. Try again.";
+  return "We couldn't confirm that your data was deleted. Check your connection and try again.";
+}
+
 export function accountMessage(err: unknown): string {
   if (err instanceof CaptchaError) return err.message;
   const { code = "", message = "" } = (err ?? {}) as { code?: string; message?: string };

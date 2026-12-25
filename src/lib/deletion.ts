@@ -24,3 +24,29 @@ export function tripContents(counts: TripCounts | null): string[] {
     "The member list and the invite link",
   ];
 }
+
+type PlanMember = { id: string; user_id: string | null; display_name: string; left_at: string | null; created_at: string };
+
+/** One of the caller's current memberships, with everyone in that trip. */
+export type Membership = { role: "organizer" | "member"; trips: { name: string; members: PlanMember[] } | null };
+
+export type AccountDeletion = { deleted: string[]; passed: { trip: string; to: string }[]; left: string[] };
+
+/** What `delete_my_account` will do to each trip. Keeps its rule for who takes over. */
+export function planDeletion(memberships: readonly Membership[], userId: string): AccountDeletion {
+  const plan: AccountDeletion = { deleted: [], passed: [], left: [] };
+  for (const { role, trips } of memberships) {
+    if (!trips) continue;
+    if (role !== "organizer") {
+      plan.left.push(trips.name);
+      continue;
+    }
+    // The longest-standing current member who has a user: by joining time, then id.
+    const [next] = trips.members
+      .filter((m) => m.user_id && m.user_id !== userId && !m.left_at)
+      .sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? -1 : 1) : a.created_at < b.created_at ? -1 : 1));
+    if (next) plan.passed.push({ trip: trips.name, to: next.display_name });
+    else plan.deleted.push(trips.name);
+  }
+  return plan;
+}

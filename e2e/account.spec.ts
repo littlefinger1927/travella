@@ -280,3 +280,17 @@ test("trips a guest had left move into the account too, so deleting my data can 
   await host.ctx.close();
   await phone.ctx.close();
 });
+
+test("an account deletes its data and the email can be used again", async ({ browser }) => {
+  const email = uniqueEmail("e2e-delete");
+  const { ctx, page } = await createTripAs(browser, "Going", "Maya");
+  await signIn(page, email);
+  await page.getByRole("button", { name: "Delete my data" }).click();
+  await expect(page.getByTestId("deletion-plan")).toContainText(`Your account (${email}) and its sign-in are deleted.`);
+  await page.getByLabel('Type "delete" to confirm').fill("delete");
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.getByText("Your data has been deleted.")).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  expect(psql(`select count(*) from auth.users where email = '${email}'`)).toBe("0");
+  await ctx.close();
+});

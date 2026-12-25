@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import type { TripCounts } from "./deletion";
+import type { Membership, TripCounts } from "./deletion";
 
 const TABLES: Record<keyof TripCounts, string> = {
   ideas: "proposals",
@@ -19,4 +19,16 @@ export async function loadTripCounts(tripId: string): Promise<TripCounts> {
     }),
   );
   return Object.fromEntries(entries) as TripCounts;
+}
+
+/** Every current membership of this user. Row level security hides trips they have left. */
+export async function loadMemberships(userId: string): Promise<Membership[]> {
+  const { data, error } = await supabase
+    .from("members")
+    .select("role, trips!members_trip_id_fkey(name, members!members_trip_id_fkey(id, user_id, display_name, left_at, created_at))")
+    .eq("user_id", userId)
+    .is("left_at", null)
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as unknown as Membership[];
 }

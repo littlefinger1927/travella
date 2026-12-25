@@ -166,6 +166,9 @@ export default function Home() {
         <Link href="/credits" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
           Photo credits
         </Link>
+        <Link href="/privacy" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
+          Privacy
+        </Link>
       </p>
     </main>
   );

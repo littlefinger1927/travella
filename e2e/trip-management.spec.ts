@@ -142,3 +142,49 @@ test("the organizer deletes the trip by typing its name", async ({ browser }) =>
   await org.ctx.close();
   await leo.ctx.close();
 });
+
+test("deleting my data says what will happen and hands the trip over", async ({ browser }) => {
+  const org = await createTripAs(browser, "Handed over", "Maya");
+  const leo = await joinAs(browser, org.inviteUrl, "Leo");
+  await org.page.goto("/trips/new");
+  await org.page.getByLabel("Trip name").fill("Only mine");
+  await org.page.getByLabel("Where to (rough idea is fine)").fill("Porto");
+  await org.page.getByLabel("How many people?").fill("2");
+  await org.page.getByLabel("Your name").fill("Maya");
+  await org.page.getByRole("button", { name: "Create trip" }).click();
+  await expect(org.page.getByTestId("trip-name")).toHaveText("Only mine");
+
+  await org.page.goto("/account");
+  await org.page.getByRole("button", { name: "Delete my data" }).click();
+  const plan = org.page.getByTestId("deletion-plan");
+  await expect(plan).toContainText("This browser's guest session is deleted.");
+  await expect(plan).toContainText("Deleted for everyone, with everything in them:Only mine");
+  await expect(plan).toContainText("Passed to a new organizer:Handed over → Leo");
+  const confirm = org.page.getByRole("button", { name: "Delete for good" });
+  await expect(confirm).toBeDisabled();
+  await org.page.getByLabel('Type "delete" to confirm').fill("delete");
+  await accessible(org.page);
+  // A deadlock the first time is retried without bothering anyone.
+  let calls = 0;
+  await org.page.route("**/rest/v1/rpc/delete_my_account", (route) =>
+    ++calls === 1 ? route.fulfill({ status: 500, json: { code: "40P01", message: "deadlock detected" } }) : route.continue(),
+  );
+  await confirm.click();
+  await expect(org.page.getByText("Your data has been deleted.")).toBeVisible();
+  await expect(org.page.getByRole("button", { name: "Delete my data" })).toHaveCount(0);
+  expect(calls).toBe(2);
+  await org.page.goto("/trips");
+  await expect(org.page.getByTestId("my-trips-empty")).toBeVisible();
+  await leo.page.reload();
+  await expect(leo.page.getByTestId("members")).toContainText("Former member (left)");
+  await expect(leo.page.getByRole("button", { name: "Delete trip" })).toBeVisible();
+  await org.ctx.close();
+  await leo.ctx.close();
+});
+
+test("the privacy page is linked and readable", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy", level: 1 })).toBeVisible();
+  await accessible(page);
+});
