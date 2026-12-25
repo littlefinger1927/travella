@@ -33,17 +33,19 @@ Checks: `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (needs the Supabase
 
 ## 1. Features implemented, and where to find them
 
-I mapped the original brief's nine features onto the milestones in `docs/superpowers/plans/2026-12-22-plan-5-smart-planner.md`. The brief text itself is not in the repo, so please check this mapping against it.
+The brief's nine features, and where each one lives:
 
-1. **Budget setup and dashboard** (M1). Trip > **Budget** tab. Total or per-person budget, seven categories, planned versus confirmed, remaining, per person, daily average, over-budget banner, estimates that stop counting once linked to an expense. Each member can keep a comfortable spending limit private; the group only sees a range once at least 5 members answered and at least 3 of them are not sharing (then one rounded typical value).
-2. **Smart trip builder** (M2A). `/plan`. Budget, group, departure, destination (known or pick for us), nights, interests, style, accommodation, flights, plus optional dietary and accessibility answers that are used on screen and never saved.
-3. **Itinerary proposals and controls** (M2A, M2B). Trip > **Itinerary** tab. Start a trip from a plan, vote on it, the organizer applies it to the itinerary and budget. Per-day controls (new day, cheaper, more free time, replace) always show Now beside Suggested with the cost difference before anything is applied.
-4. **Activity explorer** (M3A). `/explore`. Search, filters, sort, save on this device, suggest to the group, organizer adds to budget and itinerary. Trip > **Activities** tab links to it.
-5. **Group voting and decision room** (M3B). Trip > **Votes** tab. Destinations, activities, places, stays and plans in one room with Interested, Maybe, Skip; only the organizer confirms or rejects.
-6. **Destination finder** (M4). `/destinations`. Sample destinations with separate travel and on-site costs and seasonality.
-7. **Plan comparison and budget optimizer** (M4). `/plan` results: tick two or three plans to compare; when plans are over budget the optimizer lists cuts, shows the result, and nothing changes until the user picks. Comparison of saved plans also works in Trip > Itinerary.
-8. **Booking partners and booking links** (M5). Explore's "From booking partners" section and Trip > **Bookings** tab. Off unless a partner key is configured; see section 5.
-9. **My Trips, navigation, tabs, install shell** (M6). Header nav (My Trips, Plan a trip, Explore), `/trips`, the six trip tabs, not-found and error pages, an installable manifest.
+1. **Smart Trip Builder** (M2A). `/plan`. Budget, group, departure, destination (known or pick for us), nights, interests, style, accommodation, flights, plus optional dietary and accessibility answers that are used on screen and never saved. Up to three plans, start a trip from one.
+2. **Budget Intelligence** (M1). Trip > **Budget** tab. Total or per-person budget, seven categories (flights, accommodation, food, activities, transport, other, reserve), estimated versus confirmed with no double counting, remaining, per person, daily average, over-budget banner. Each member can keep a comfortable spending limit private; the group only sees aggregate guidance once at least 5 members answered and at least 3 of them are not sharing.
+3. **Activity Explorer** (M3A). `/explore`. Search, filters, sort, save on this device, suggest to the group, organizer adds to budget and itinerary. Trip > **Activities** tab links to it.
+4. **Itinerary Generation** (M2A, M2B). Trip > **Itinerary** tab. Plans become itinerary proposals; the organizer applies one. Per-day controls (regenerate the day, replace, cheaper, more free time) always show Now beside Suggested with the cost difference before anything is applied.
+5. **Destination Finder** (M4). `/destinations`. Sample destinations with separate travel and on-site costs and seasonality, labelled preliminary.
+6. **Group Decision Room** (M3B). Trip > **Votes** tab. Destinations, activities, places, stays and plans with Interested, Maybe, Skip; only the organizer confirms or rejects.
+7. **Trip Comparison** (M4). `/plan` results and Trip > Itinerary: tick two or three plans to compare side by side.
+8. **Budget Optimizer** (M4). `/plan` results, when plans are over budget: suggested cuts with savings and the resulting total; nothing changes until the user picks. Not available inside a trip yet.
+9. **Provider Integrations** (M5). Explore's "From booking partners" section and Trip > **Bookings** tab. GetYourGuide and Viator adapters; off unless a partner key is configured; not verified against the live APIs. See section 5.
+
+Navigation and structure (M6): header nav (My Trips, Plan a trip, Explore), `/trips`, the six trip tabs, not-found and error pages, an installable manifest.
 
 Also from earlier plans: date polls and locking (Trip > Overview), shared expenses and settle-up (Trip > Budget), invite links with reset (Overview).
 
