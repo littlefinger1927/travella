@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 import { psql } from "../tests/helpers/db";
-import { createTripAs, joinAs, openTab } from "./helpers";
+import { createTripAs, joinAs, lockMay3to4, openTab } from "./helpers";
 
 /** Marks someone departed directly: what leaving does to the row, without the screen for it. */
 const depart = (tripId: string, name: string) =>
@@ -47,4 +48,44 @@ test("someone who left is labelled, not counted and not offered for anything new
   await org.ctx.close();
   await leo.ctx.close();
   await sam.ctx.close();
+});
+
+async function accessible(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+}
+
+test("the organizer edits the trip and members see it", async ({ browser }) => {
+  const org = await createTripAs(browser, "Old name", "Maya");
+  const leo = await joinAs(browser, org.inviteUrl, "Leo");
+  await expect(leo.page.getByRole("button", { name: "Edit trip" })).toHaveCount(0);
+  await org.page.getByRole("button", { name: "Edit trip" }).click();
+  const form = org.page.getByRole("form", { name: "Trip settings" });
+  await form.getByLabel("Trip name").fill("New name");
+  await form.getByLabel("Destination").fill("Porto");
+  await accessible(org.page);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(org.page.getByTestId("trip-name")).toHaveText("New name");
+  await expect(form).toHaveCount(0);
+  await expect(leo.page.getByTestId("trip-name")).toHaveText("New name", { timeout: 15_000 });
+  await org.ctx.close();
+  await leo.ctx.close();
+});
+
+test("dates locked while the edit form is open are kept, and cannot then be cleared", async ({ browser }) => {
+  const org = await createTripAs(browser, "Locking", "Maya");
+  await org.page.getByRole("button", { name: "Edit trip" }).click();
+  const form = org.page.getByRole("form", { name: "Trip settings" });
+  await lockMay3to4(org.page);
+  await expect(form.getByLabel("Start date")).toHaveValue("2027-05-03");
+  await expect(form.getByLabel("End date")).toHaveValue("2027-05-04");
+  await form.getByLabel("End date").fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("alert")).toHaveText("The dates are locked, so keep both a start and an end date.");
+  await form.getByLabel("End date").fill("2027-05-06");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(org.page.getByTestId("dates-locked")).toHaveText("Dates locked: May 3 to May 6");
+  await org.ctx.close();
 });

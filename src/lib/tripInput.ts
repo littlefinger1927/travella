@@ -54,3 +54,17 @@ export function validateTripInput(input: TripInput): TripInputResult {
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, value: { name, destination, startDate, endDate, groupSize, displayName } };
 }
+
+/**
+ * The organizer's edit form: a new trip's rules, minus the person's name. A locked trip keeps both
+ * dates: without them it would stay locked with no itinerary and no way back to the date poll.
+ */
+export function validateTripSettings(input: Omit<TripInput, "displayName">, datesLocked = false) {
+  const result = validateTripInput({ ...input, displayName: "-" });
+  if (!result.ok) return result;
+  const { name, destination, startDate, endDate, groupSize } = result.value;
+  if (datesLocked && !(startDate && endDate)) {
+    return { ok: false as const, errors: ["The dates are locked, so keep both a start and an end date."] };
+  }
+  return { ok: true as const, value: { name, destination, startDate, endDate, groupSize } };
+}
