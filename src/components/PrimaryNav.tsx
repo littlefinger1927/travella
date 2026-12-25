@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
+import { useAccountEmail } from "./useAccountEmail";
 
 const LINKS = [
   { href: "/trips", label: "My Trips" },
@@ -17,20 +18,23 @@ export function activeNavHref(pathname: string | null): string | null {
   if (is("/trips")) return pathname === "/trips/new" ? null : "/trips";
   if (is("/plan") || is("/destinations")) return "/plan";
   if (is("/explore")) return "/explore";
+  if (is("/account")) return "/account";
   return null;
 }
 
 function NavLinks({ current }: { current: string | null }) {
+  const account = useAccountEmail();
+  const links = [...LINKS, { href: "/account", label: account ? "Account" : "Sign in" }];
   return (
     <ul className="flex items-center sm:gap-3">
-      {LINKS.map((l) => {
+      {links.map((l) => {
         const active = l.href === current;
         return (
           <li key={l.href}>
             <Link
               href={l.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center whitespace-nowrap px-1.5 text-[0.95rem] text-ink underline-offset-[6px] hover:underline sm:px-3 sm:text-base ${
+              className={`inline-flex min-h-11 items-center whitespace-nowrap px-1.5 max-[400px]:px-1 text-[0.95rem] text-ink underline-offset-[6px] hover:underline sm:px-3 sm:text-base ${
                 active ? "font-bold underline decoration-2" : "font-semibold"
               }`}
             >
@@ -50,7 +54,7 @@ function CurrentNav() {
 /** Main navigation. The current page is bold and underlined, and marked for screen readers. */
 export function PrimaryNav() {
   return (
-    <nav aria-label="Main">
+    <nav aria-label="Main" className="ml-auto">
       <Suspense fallback={<NavLinks current={null} />}>
         <CurrentNav />
       </Suspense>
