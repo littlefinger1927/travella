@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { useAccountEmail } from "./useAccountEmail";
+import { useAccountEmail } from "@/lib/sessionUser";
 
 const LINKS = [
   { href: "/trips", label: "My Trips" },

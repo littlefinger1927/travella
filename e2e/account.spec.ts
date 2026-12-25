@@ -84,3 +84,177 @@ test("a wrong code shows a plain message", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "wrong or has expired" })).toBeVisible();
 });
+
+/** Ask for a code on /account and return it. */
+async function sendCode(page: Page, email: string) {
+  await clearMail(email);
+  await page.goto("/account");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page.getByLabel("6-digit code")).toBeVisible();
+  return waitForCode(email);
+}
+async function enterCode(page: Page, code: string) {
+  await page.getByLabel("6-digit code").fill(code);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+const ticket = (page: Page) => page.evaluate(() => localStorage.getItem("travella:guest-transfer"));
+const nav = (page: Page, name: string) => page.getByRole("navigation", { name: "Main" }).getByRole("link", { name });
+
+test("two devices ask for the same new address and one types the other's code", async ({ browser }) => {
+  const email = uniqueEmail("e2e-cross");
+  const laptop = await createTripAs(browser, "Laptop trip", "Maya");
+  const phone = await createTripAs(browser, "Phone trip", "Maya");
+  const laptopCode = await sendCode(laptop.page, email);
+  await phone.page.waitForTimeout(1100); // one email per address per second
+  const phoneCode = await sendCode(phone.page, email);
+
+  await enterCode(laptop.page, phoneCode);
+  await expect(laptop.page.getByTestId("account-email")).toHaveText(email);
+  await laptop.page.goto("/trips");
+  await expect(laptop.page.getByTestId("my-trips-list")).toContainText("Laptop trip");
+  await expect(laptop.page.getByTestId("my-trips-list")).toContainText("Phone trip");
+
+  // The phone's guest became the account without the phone knowing. A new code request notices.
+  await enterCode(phone.page, laptopCode);
+  await expect(phone.page.getByRole("alert").filter({ hasText: /new (code|one)/ })).toBeVisible();
+  await phone.page.getByRole("button", { name: "Resend code" }).click();
+  await expect(phone.page.getByTestId("account-email")).toHaveText(email);
+  await laptop.ctx.close();
+  await phone.ctx.close();
+});
+
+test("a lost reply to a good code signs in on the next request", async ({ browser }) => {
+  const email = uniqueEmail("e2e-lost");
+  const { ctx, page } = await createTripAs(browser, "Kept trip", "Maya");
+  const code = await sendCode(page, email);
+  await page.route("**/auth/v1/verify*", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await enterCode(page, code);
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await page.getByRole("button", { name: "Resend code" }).click();
+  await expect(page.getByTestId("account-email")).toHaveText(email);
+  await page.goto("/trips");
+  await expect(page.getByTestId("my-trips-list")).toContainText("Kept trip");
+  await ctx.close();
+});
+
+test("the code step survives a reload and a failed resend", async ({ page }) => {
+  const email = uniqueEmail("e2e-step");
+  const code = await sendCode(page, email);
+  await page.reload();
+  await expect(page.getByText(`We sent a code to ${email}.`)).toBeVisible();
+
+  await page.route("**/auth/v1/user*", (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({ status: 429, json: { code: "over_email_send_rate_limit", message: "For security purposes, you can only request this after 42 seconds." } })
+      : route.continue(),
+  );
+  await page.getByRole("button", { name: "Resend code" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Wait a minute" })).toBeVisible();
+  await expect(page.getByLabel("6-digit code")).toBeVisible();
+  await page.unroute("**/auth/v1/user*");
+
+  await page.getByRole("button", { name: "Use another email" }).click();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Email")).toBeVisible();
+
+  // The first code was still good; a resend replaces it.
+  await page.waitForTimeout(1100);
+  const second = await sendCode(page, email);
+  expect(second).not.toBe(code);
+  await enterCode(page, second);
+  await expect(page.getByTestId("account-email")).toHaveText(email);
+  await page.reload();
+  await expect(page.getByTestId("account-email")).toHaveText(email);
+});
+
+test("signing out with trips still waiting asks first, and works offline", async ({ browser }) => {
+  const email = uniqueEmail("e2e-wait");
+  const laptop = await createTripAs(browser, "Laptop trip", "Maya");
+  await signIn(laptop.page, email);
+  const { ctx, page } = await createTripAs(browser, "Phone trip", "Maya");
+  await page.route("**/rest/v1/rpc/claim_guest_transfer", (route) => route.fulfill({ status: 500, json: { message: "boom" } }));
+  await page.waitForTimeout(1100);
+  await signIn(page, email);
+  await expect(page.getByText("Your earlier trips haven't moved over yet.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText(/those trips will be lost/)).toBeVisible();
+  await page.getByRole("button", { name: "Stay signed in" }).click();
+  await expect(page.getByTestId("account-email")).toHaveText(email);
+  expect(await ticket(page)).not.toBeNull();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText(/those trips will be lost/)).toBeVisible();
+  await ctx.setOffline(true);
+  await page.getByRole("button", { name: "Sign out anyway" }).click();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+  expect(await ticket(page)).toBeNull();
+  await laptop.ctx.close();
+  await ctx.close();
+});
+
+test("other tabs and kept pages stop showing trips after sign-out, and show them after sign-in", async ({ browser }) => {
+  const email = uniqueEmail("e2e-tabs");
+  const { ctx, page } = await createTripAs(browser, "Private trip", "Maya");
+  await signIn(page, email);
+  const tripUrl = await (async () => {
+    await nav(page, "My Trips").click();
+    await page.getByTestId("my-trip").click();
+    await expect(page.getByTestId("trip-name")).toHaveText("Private trip");
+    return page.url();
+  })();
+  const tripId = tripUrl.split("/trips/")[1];
+
+  const [list, trip, explore, home] = [await ctx.newPage(), await ctx.newPage(), await ctx.newPage(), await ctx.newPage()];
+  await list.goto("/trips");
+  await trip.goto(tripUrl);
+  await explore.goto(`/explore?trip=${tripId}`);
+  await home.goto("/");
+  const shown = async () => {
+    await expect(list.getByTestId("my-trips-list")).toContainText("Private trip");
+    await expect(trip.getByTestId("trip-name")).toHaveText("Private trip");
+    await expect(explore.getByTestId("trip-mode-note")).toBeVisible();
+    await expect(home.getByRole("link", { name: "My Trips (1)" })).toBeVisible();
+  };
+  await shown();
+
+  // `page` keeps My Trips and the trip mounted but hidden while it shows the account page.
+  await nav(page, "Account").click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(list.getByTestId("my-trips-empty")).toBeVisible();
+  await expect(trip.getByText("This trip is private")).toBeVisible();
+  await expect(explore.getByText("You're not signed in to that trip on this device")).toBeVisible();
+  await expect(home.getByRole("link", { name: "My Trips (1)" })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByText("This trip is private")).toBeVisible();
+  await expect(page.getByText("Private trip")).toHaveCount(0);
+
+  await page.waitForTimeout(1100);
+  await signIn(page, email);
+  await shown();
+  await ctx.close();
+});
+
+test("a guest's open trip stays open in other tabs while it moves into an account", async ({ browser }) => {
+  const email = uniqueEmail("e2e-move");
+  const laptop = await createTripAs(browser, "Laptop trip", "Maya");
+  await signIn(laptop.page, email);
+  const { ctx, page: trip } = await createTripAs(browser, "Phone trip", "Maya");
+  const page = await ctx.newPage();
+  await page.waitForTimeout(1100);
+  await signIn(page, email);
+  // Both tabs could have claimed the one-time ticket; the tab that signed in must be the one to report it.
+  await expect(page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  await expect(trip.getByTestId("trip-name")).toHaveText("Phone trip");
+  await trip.waitForTimeout(500);
+  await expect(trip.getByTestId("trip-name")).toHaveText("Phone trip");
+  await laptop.ctx.close();
+  await ctx.close();
+});

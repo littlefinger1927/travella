@@ -3,8 +3,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useAccountEmail } from "@/components/useAccountEmail";
-import { accountMessage, claimPendingTransfer, confirmCode, isEmail, requestCode, signOut, type CodeFlow, type TransferResult } from "@/lib/account";
+import { useAccountEmail } from "@/lib/sessionUser";
+import { accountMessage, claimPendingTransfer, confirmCode, isEmail, requestCode, signOut, type TransferResult } from "@/lib/account";
+import { setCodeStep, useCodeStep } from "@/lib/codeStep";
 
 const TRANSFER_NOTE: Record<TransferResult, string | null> = {
   none: null,
@@ -17,7 +18,10 @@ export default function AccountPage() {
   const account = useAccountEmail();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
-  const [flow, setFlow] = useState<CodeFlow | null>(null);
+  const step = useCodeStep();
+  const [confirming, setConfirming] = useState(false);
+  const [resent, setResent] = useState(false);
+  const [askAbandon, setAskAbandon] = useState(false);
   const [transfer, setTransfer] = useState<TransferResult>("none");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,6 +39,11 @@ export default function AccountPage() {
     };
   }, []);
 
+  // Signed in some other way, such as in another tab: the code is no longer needed.
+  useEffect(() => {
+    if (account && !confirming) setCodeStep(null);
+  }, [account, confirming]);
+
   async function run(work: () => Promise<void>) {
     setError(null);
     setBusy(true);
@@ -48,29 +57,74 @@ export default function AccountPage() {
     }
   }
 
+  /** Send a code. If that fails while a code step is showing, the step stays: the last code may still work. */
+  async function request(address: string) {
+    const flow = await requestCode(address);
+    setCodeStep(flow === "signed-in" ? null : { flow, email: address });
+    setCode("");
+  }
+
   function send(e: React.FormEvent) {
     e.preventDefault();
     if (!isEmail(email)) return setError("Enter a valid email address.");
+    setResent(false);
+    void run(() => request(email.trim()));
+  }
+
+  function resend() {
+    setResent(false);
     void run(async () => {
-      setFlow(await requestCode(email));
-      setCode("");
+      await request(step!.email);
+      setResent(true);
     });
+  }
+
+  function changeEmail() {
+    setCodeStep(null);
+    setCode("");
+    setError(null);
   }
 
   function confirm(e: React.FormEvent) {
     e.preventDefault();
     if (!/^\d{6}$/.test(code.trim())) return setError("Enter the 6-digit code from the email.");
+    setResent(false);
     void run(async () => {
-      setTransfer(await confirmCode(flow!, email, code));
-      setFlow(null);
-      setCode("");
+      setConfirming(true);
+      try {
+        setTransfer(await confirmCode(step!.flow, step!.email, code));
+        setAskAbandon(false);
+        setCodeStep(null);
+        setCode("");
+      } finally {
+        setConfirming(false);
+      }
+    });
+  }
+
+  function leave(abandonTrips: boolean) {
+    void run(async () => {
+      if ((await signOut(abandonTrips)) === "trips-waiting") {
+        setTransfer("failed");
+        setAskAbandon(true);
+        return;
+      }
+      setTransfer("none");
+      setAskAbandon(false);
+    });
+  }
+
+  function retryMove() {
+    void run(async () => {
+      setTransfer(await claimPendingTransfer());
+      setAskAbandon(false);
     });
   }
 
   const note = TRANSFER_NOTE[transfer];
   // Signing in happens before the old trips finish moving. Stay on the code step until both are done,
   // so nobody leaves the page halfway.
-  const signedIn = flow === null ? account : account === undefined ? undefined : null;
+  const signedIn = confirming ? null : account;
 
   return (
     <main className="page flex-1 pb-20">
@@ -99,30 +153,36 @@ export default function AccountPage() {
               </p>
             )}
             {transfer === "failed" && (
-              <button type="button" disabled={busy} onClick={() => void run(async () => setTransfer(await claimPendingTransfer()))} className="btn btn-quiet mt-3">
+              <button type="button" disabled={busy} onClick={retryMove} className="btn btn-quiet mt-3">
                 Try again
               </button>
             )}
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Link href="/trips" className="btn btn-primary">
-                My Trips
-              </Link>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await signOut();
-                    setTransfer("none");
-                  })
-                }
-                className="btn btn-quiet"
-              >
-                Sign out
-              </button>
-            </div>
+            {askAbandon ? (
+              <div role="alert" className="note mt-5">
+                <p className="font-semibold">
+                  Some trips from before you signed in still haven&apos;t moved into your account. If you sign out now, those trips will be lost.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={() => leave(true)} className="btn btn-danger btn-small">
+                    Sign out anyway
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => setAskAbandon(false)} className="btn btn-quiet btn-small">
+                    Stay signed in
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Link href="/trips" className="btn btn-primary">
+                  My Trips
+                </Link>
+                <button type="button" disabled={busy} onClick={() => leave(false)} className="btn btn-quiet">
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
-        ) : flow === null ? (
+        ) : step === null ? (
           <form onSubmit={send} noValidate className="panel mt-6">
             <p className="text-ink-soft">
               Signing in is optional. It keeps your trips if you clear this browser or switch devices. We email you a code; there is no password.
@@ -137,7 +197,7 @@ export default function AccountPage() {
           </form>
         ) : (
           <form onSubmit={confirm} noValidate className="panel mt-6">
-            <p className="break-words text-ink-soft">We sent a code to {email.trim()}.</p>
+            <p className="break-words text-ink-soft">We sent a code to {step.email}.</p>
             <label className="mt-4 block font-semibold" htmlFor="code">
               6-digit code
             </label>
@@ -146,18 +206,16 @@ export default function AccountPage() {
               <button type="submit" disabled={busy} className="btn btn-primary">
                 Sign in
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setFlow(null);
-                  setError(null);
-                }}
-                className="btn btn-quiet"
-              >
-                Use another email or resend
+              <button type="button" disabled={busy} onClick={resend} className="btn btn-quiet">
+                Resend code
+              </button>
+              <button type="button" disabled={busy} onClick={changeEmail} className="btn btn-quiet">
+                Use another email
               </button>
             </div>
+            <p role="status" className="mt-3 min-h-5 text-sm font-semibold text-ink-soft">
+              {resent && "We sent a new code. Use the newest one."}
+            </p>
           </form>
         )}
       </div>

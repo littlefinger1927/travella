@@ -5,9 +5,15 @@ import { useCallback, useEffect, useState } from "react";
 import { loadMyTrips, type MyTripsResult } from "@/lib/myTripsApi";
 import { MY_TRIPS_LIMIT, STATUS_TEXT, tripDatesText } from "@/lib/myTrips";
 import { claimPendingTransfer } from "@/lib/account";
-import { useAccountEmail } from "@/components/useAccountEmail";
+import { useAccountEmail, useSessionUserId } from "@/lib/sessionUser";
 
+/** Keyed by person: when someone signs in or out, here or in another tab, the list starts again. */
 export default function MyTripsPage() {
+  const userId = useSessionUserId();
+  return <MyTrips key={userId ?? "nobody"} ready={userId !== undefined} />;
+}
+
+function MyTrips({ ready }: { ready: boolean }) {
   const [result, setResult] = useState<MyTripsResult | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -19,6 +25,7 @@ export default function MyTripsPage() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     let active = true;
     claimPendingTransfer()
       .then((transfer) => {
@@ -36,7 +43,7 @@ export default function MyTripsPage() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, ready]);
 
   return (
     <main className="page flex-1 pb-20">

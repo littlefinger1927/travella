@@ -47,3 +47,33 @@ describe("email sign-in on the local stack", () => {
     expect(error?.code).toBe("otp_expired");
   });
 });
+
+// What the app relies on when two devices ask for the same new address (see confirmCode).
+describe("two guests ask for the same new address", () => {
+  async function bothAsk() {
+    const [a, b] = [await guest(), await guest()];
+    const email = uniqueEmail("cross");
+    expect((await a.auth.updateUser({ email })).error).toBeNull();
+    const codeA = await waitForCode(email);
+    await clearMail(email);
+    await new Promise((r) => setTimeout(r, 1100)); // auth.email.max_frequency
+    expect((await b.auth.updateUser({ email })).error).toBeNull();
+    return { a, b, email, codeA, codeB: await waitForCode(email) };
+  }
+
+  it("signs in the guest the code was made for, whoever types it", async () => {
+    const { a, b, email, codeB } = await bothAsk();
+    const idB = (await b.auth.getUser()).data.user!.id;
+    const { data, error } = await a.auth.verifyOtp({ email, token: codeB, type: "email_change" });
+    expect(error).toBeNull();
+    expect(data.user!.id).toBe(idB);
+  });
+
+  it("answers the second confirmation with the error the app maps to a new code", async () => {
+    const { a, b, email, codeA, codeB } = await bothAsk();
+    expect((await a.auth.verifyOtp({ email, token: codeA, type: "email_change" })).error).toBeNull();
+    const { error } = await b.auth.verifyOtp({ email, token: codeB, type: "email_change" });
+    expect(error?.message).toMatch(/error confirm/i);
+    expect((await b.auth.updateUser({ email })).error?.code).toBe("email_exists");
+  });
+});
