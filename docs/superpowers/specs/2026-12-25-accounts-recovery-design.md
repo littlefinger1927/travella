@@ -112,3 +112,4 @@ Hosted, added to `docs/DEPLOY-NOTES.md`: the same confirmation setting and templ
 - `/account` reveals whether an email has an account, because the two paths differ on the server. Accepted; rate limits and the captcha apply.
 - On a shared device, signing in takes that browser's guest trips into your account. Chosen over an extra prompt.
 - Merging an expense that was split between both entries raises the other participants' shares.
+- A merge can also move a one-unit rounding remainder between other people on an expense the guest shared, because the remainder follows member order.

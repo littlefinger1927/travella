@@ -211,7 +211,7 @@ describe("guest transfer", () => {
     expect((await a.rpc("merge_member", { p_from: crypto.randomUUID(), p_into: crypto.randomUUID() })).error).not.toBeNull();
   });
 
-  it("handles every column that points at a member", () => {
+  it("handles every column that points at a member or a user", () => {
     // If this fails, a new reference was added: teach merge_member about it, then update the list.
     const found = psql(`
       select conrelid::regclass || '.' || a.attname
@@ -238,5 +238,20 @@ describe("guest transfer", () => {
       "settlements.to_member",
       "trip_preferences.updated_by",
     ]);
+    // Arrays of member ids have no foreign key, so list them too.
+    const arrays = psql(`
+      select table_name || '.' || column_name from information_schema.columns
+      where table_schema = 'public' and udt_name = '_uuid'
+      order by 1`).split("\n");
+    expect(arrays).toEqual(["expenses.participants"]);
+    // A new reference to a user: teach claim_guest_transfer about it.
+    const users = psql(`
+      select t.relname || '.' || a.attname
+      from pg_constraint c
+      join pg_class t on t.oid = c.conrelid
+      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+      where c.contype = 'f' and c.confrelid = 'auth.users'::regclass and t.relnamespace = 'public'::regnamespace
+      order by 1`).split("\n");
+    expect(users).toEqual(["guest_transfers.guest_user_id", "members.user_id", "trips.organizer_id"]);
   });
 });
