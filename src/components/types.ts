@@ -13,7 +13,9 @@ export type TripSummary = {
 
 export type TripMember = {
   id: string;
-  user_id: string;
+  user_id: string | null;
   display_name: string;
   role: "organizer" | "member";
+  /** Set once someone has left or deleted their account. */
+  left_at: string | null;
 };

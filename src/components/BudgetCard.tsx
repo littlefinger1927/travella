@@ -31,6 +31,7 @@ import {
   type BudgetItemRow,
 } from "@/lib/budgetApi";
 import type { MoneyData } from "@/lib/expensesApi";
+import { selectable } from "@/lib/members";
 import { friendlyError } from "@/lib/friendlyError";
 import { formatAmountInput, formatMoney, parseAmount } from "@/lib/money";
 import { Avatar } from "./Avatar";
@@ -62,7 +63,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
   const colorIndex = (id: string) => indexOf.get(id) ?? 0;
   const fmt = (minor: number) => formatMoney(minor, currency);
 
-  const headcount = headcountOf(members, trip.group_size);
+  const headcount = headcountOf(selectable(members), trip.group_size);
   const dash = useMemo(() => computeDashboard({ trip, headcount, items, expenses }), [trip, headcount, items, expenses]);
   const text = formatDashboard(dash, currency);
   const bar = barSegments(dash);
@@ -700,7 +701,7 @@ function ItemForm({ ariaLabel, members, currency, initial, submitLabel, busy, on
           For
           <select name="itemFor" defaultValue={initial.memberId ?? "everyone"} className="field">
             <option value="everyone">Everyone</option>
-            {members.map((m) => (
+            {selectable(members, [initial.memberId]).map((m) => (
               <option key={m.id} value={m.id}>
                 {m.display_name}
               </option>

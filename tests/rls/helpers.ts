@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { uniqueEmail, waitForCode } from "../helpers/mail";
 
+export { psql } from "../helpers/db";
+
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
@@ -41,4 +43,17 @@ export async function account(): Promise<SupabaseClient> {
   const { error } = await c.auth.verifyOtp({ email, token: await waitForCode(email), type: "email_change" });
   if (error) throw error;
   return c;
+}
+
+export const uidOf = async (c: SupabaseClient) => (await c.auth.getSession()).data.session!.user.id;
+
+export async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>) {
+  const { data, error } = await p;
+  if (error) throw error;
+  return data as NonNullable<T>;
+}
+
+export async function join(c: SupabaseClient, code: string, name: string) {
+  const { error } = await c.rpc("join_trip", { p_code: code, p_display_name: name });
+  if (error) throw error;
 }

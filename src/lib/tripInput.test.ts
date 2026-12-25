@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateTripInput, type TripInput } from "./tripInput";
+import { validateTripInput, validateTripSettings, type TripInput } from "./tripInput";
 
 const base: TripInput = {
   name: "Lisbon weekend",
@@ -69,5 +69,24 @@ describe("validateTripInput", () => {
   it("rejects a whitespace-only display name", () => {
     const r = validateTripInput({ ...base, displayName: "   " });
     expect(r).toEqual({ ok: false, errors: ["Your name is required."] });
+  });
+});
+
+describe("validateTripSettings", () => {
+  const base = { name: " Porto ", destination: "", startDate: "", endDate: "", groupSize: "" };
+
+  it("applies the same rules as a new trip, without the person's name", () => {
+    expect(validateTripSettings(base)).toEqual({
+      ok: true,
+      value: { name: "Porto", destination: "", startDate: null, endDate: null, groupSize: null },
+    });
+    expect(validateTripSettings({ ...base, name: "" })).toEqual({ ok: false, errors: ["Trip name is required."] });
+  });
+
+  it("keeps both dates on a trip whose dates are locked", () => {
+    const refused = { ok: false, errors: ["The dates are locked, so keep both a start and an end date."] };
+    expect(validateTripSettings({ ...base, startDate: "2027-05-01" }, true)).toEqual(refused);
+    expect(validateTripSettings({ ...base, endDate: "2027-05-04" }, true)).toEqual(refused);
+    expect(validateTripSettings({ ...base, startDate: "2027-05-01", endDate: "2027-05-04" }, true).ok).toBe(true);
   });
 });

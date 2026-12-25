@@ -13,6 +13,7 @@ const MEMBERS = PEOPLE.map((name, i) => ({
   user_id: `u${i}`,
   display_name: name,
   role: i === 0 ? ("organizer" as const) : ("member" as const),
+  left_at: null,
 }));
 const SAMPLE_VOTES: { member_id: string; vote: Vote; note: string | null }[] = [
   { member_id: "m1", vote: "up", note: null },
@@ -164,6 +165,9 @@ export default function Home() {
         </Link>
         <Link href="/credits" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
           Photo credits
+        </Link>
+        <Link href="/privacy" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
+          Privacy
         </Link>
       </p>
     </main>

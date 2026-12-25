@@ -23,6 +23,7 @@ import {
   MAX_DAY,
   MIN_DAY,
 } from "@/lib/dateOverlap";
+import { selectable } from "@/lib/members";
 import { Avatar, Pip } from "./Avatar";
 import { VoteButtons } from "./VoteButtons";
 import { VoteSummary } from "./VoteSummary";
@@ -55,6 +56,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
   const nameOf = (id: string) => names.get(id) ?? "Someone";
   const indexOf = useMemo(() => new Map(members.map((m, i) => [m.id, i])), [members]);
 
+  const here = useMemo(() => selectable(members), [members]);
   const mine = useMemo(() => new Set(availability[me.id] ?? []), [availability, me.id]);
   const months = useMemo(() => (poll ? buildMonths(poll.window_start, poll.window_end) : []), [poll]);
   // day -> traveler indexes who are free that day, in the order people joined.
@@ -75,11 +77,11 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
             windowStart: poll.window_start,
             windowEnd: poll.window_end,
             nights: poll.nights,
-            memberIds: members.map((m) => m.id),
+            memberIds: here.map((m) => m.id),
             availability,
           })
         : [],
-    [poll, members, availability],
+    [poll, here, availability],
   );
 
   const isFree = (day: string) => pending[day] ?? mine.has(day);
@@ -228,7 +230,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                   {m.cells.map((day, i) => {
                     if (day === null) return <span key={`blank-${i}`} />;
                     const who = freeBy[day] ?? [];
-                    const everyone = members.length > 0 && who.length === members.length;
+                    const everyone = here.length > 0 && who.length === here.length;
                     return (
                       <button
                         key={day}
@@ -274,8 +276,8 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                           {f.free} of {f.total} free{f.everyone ? " (everyone)" : ""}
                         </p>
                         <span className="mt-2 flex flex-wrap gap-1">
-                          {members.map((m, i) => (
-                            <Avatar key={m.id} name={m.display_name} index={i} size={26} muted={f.missing.includes(m.id)} />
+                          {here.map((m) => (
+                            <Avatar key={m.id} name={m.display_name} index={indexOf.get(m.id)!} size={26} muted={f.missing.includes(m.id)} />
                           ))}
                         </span>
                         {!f.everyone && (

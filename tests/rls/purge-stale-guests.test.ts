@@ -67,7 +67,14 @@ describe.skipIf(!available)("purge_stale_anonymous_users", () => {
   it("returns the number of deleted users and honours the interval", () => {
     const out = psql(`
       begin;
-      delete from auth.users where is_anonymous and id not in (select user_id from public.members);
+      -- A departed member has no user, which must not stop other old guests being cleared.
+      insert into auth.users (id, aud, role, is_anonymous, created_at) values
+        ('${OLD_MEMBER}', 'authenticated', 'authenticated', true, now() - interval '5 days'),
+        ('${OLD_REAL_USER}', 'authenticated', 'authenticated', false, now());
+      insert into public.trips (id, organizer_id, name) values ('bbbbbbbb-0000-4000-8000-000000000002', '${OLD_REAL_USER}', 'Departed');
+      insert into public.members (trip_id, user_id, display_name) values ('bbbbbbbb-0000-4000-8000-000000000002', null, 'Gone');
+      delete from auth.users u
+        where u.is_anonymous and not exists (select 1 from public.members m where m.user_id = u.id);
       insert into auth.users (id, aud, role, is_anonymous, created_at) values
         ('${OLD_MEMBERLESS}', 'authenticated', 'authenticated', true, now() - interval '5 days'),
         ('${RECENT_MEMBERLESS}', 'authenticated', 'authenticated', true, now() - interval '3 hours');

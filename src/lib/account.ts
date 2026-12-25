@@ -39,13 +39,12 @@ function withTicketLock<T>(work: () => Promise<T>): Promise<T> {
 
 /** Before a guest session can be replaced, keep a ticket for its trips. No trips: no ticket, not even an old one. */
 async function prepareTransfer(guestId: string): Promise<void> {
-  const { count, error } = await supabase.from("members").select("id", { count: "exact", head: true }).eq("user_id", guestId);
-  if (error) throw error;
-  if (!count) return dropTicket();
   const { data, error: rpcError } = await supabase.rpc("create_guest_transfer");
   // Already an account on the server (it was confirmed elsewhere): its trips are safe where they are.
   if (rpcError?.message.includes("only a guest can do this")) return dropTicket();
   if (rpcError) throw rpcError;
+  // The server counts trips the guest has left too, which this browser cannot see.
+  if (!data) return dropTicket();
   localStorage.setItem(TRANSFER_KEY, JSON.stringify({ secret: data as string, guestId } satisfies Ticket));
 }
 
@@ -158,6 +157,33 @@ export async function signOut(abandonTrips = false): Promise<"done" | "trips-wai
   // The local session is gone before the server is told, so a network failure still signs out here.
   if (error && !isAuthRetryableFetchError(error)) throw error;
   return "done";
+}
+
+const WAITING = "Some earlier trips are still waiting to move into this account, so nothing was deleted. Try again in a moment.";
+
+/**
+ * Delete this account, or this guest, for good. Trips still waiting to move in are brought in first,
+ * so they go too.
+ */
+export async function deleteAccount(): Promise<void> {
+  if ((await claimPendingTransfer()) === "failed") throw new Error(WAITING);
+  let { error } = await supabase.rpc("delete_my_account");
+  // Two members of one trip deleting at the same moment can deadlock. The database rolls one back
+  // whole, so it is safe to run again.
+  if (error?.code === "40P01") ({ error } = await supabase.rpc("delete_my_account"));
+  // "not authenticated" from this function means the user is already gone: an earlier try worked.
+  if (error && !/not authenticated/.test(error.message)) throw error;
+  dropTicket();
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+  // The data is gone whatever happens to this request, so it must not be reported as a failure.
+  if (signOutError) console.error("Deleted, but signing out reported an error", signOutError);
+}
+
+export function deletionMessage(err: unknown): string {
+  const { code = "", message = "" } = (err ?? {}) as { code?: string; message?: string };
+  if (message === WAITING) return WAITING;
+  if (code === "40P01") return "Something else was changing one of your trips. Nothing was deleted. Try again.";
+  return "We couldn't confirm that your data was deleted. Check your connection and try again.";
 }
 
 export function accountMessage(err: unknown): string {

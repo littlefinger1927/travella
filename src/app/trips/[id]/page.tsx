@@ -5,8 +5,12 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Avatar, AvatarStack } from "@/components/Avatar";
 import { DecideSection } from "@/components/DecideSection";
+import { TripExit } from "@/components/TripExit";
+import { TripSettings } from "@/components/TripSettings";
+import type { TripMember } from "@/components/types";
 import { claimPendingTransfer } from "@/lib/account";
 import { formatFullDay, formatRange } from "@/lib/dateOverlap";
+import { labelLeft, selectable } from "@/lib/members";
 import { useSessionUserId } from "@/lib/sessionUser";
 import { parseTab, type TripTab } from "@/lib/tripTabs";
 
@@ -24,7 +28,6 @@ type Trip = {
   budget_minor: number | null;
   budget_mode: "total" | "per_person";
 };
-type Member = { id: string; user_id: string; display_name: string; role: "organizer" | "member" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -42,7 +45,7 @@ function TripHome() {
     window.scrollTo({ top: 0 });
   }, []);
   const [trip, setTrip] = useState<Trip | null>(null);
-  const [members, setMembers] = useState<Member[]>([]);
+  const [members, setMembers] = useState<TripMember[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "denied" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +115,7 @@ function TripHome() {
         }
         const { data: m, error: membersError } = await supabase
           .from("members")
-          .select("id, user_id, display_name, role")
+          .select("id, user_id, display_name, role, left_at")
           .eq("trip_id", id)
           // Same order as the split rule (created_at, then id) so shares match the database.
           .order("created_at")
@@ -120,7 +123,7 @@ function TripHome() {
         if (membersError) throw membersError;
         if (!active) return;
         setTrip(t as Trip);
-        setMembers((m ?? []) as Member[]);
+        setMembers(labelLeft((m ?? []) as TripMember[]));
         loadedOnce.current = true;
         setState("ready");
       } catch (err) {
@@ -184,8 +187,10 @@ function TripHome() {
 
   const isOrganizer = trip.organizer_id === userId;
   const me = members.find((m) => m.user_id === userId) ?? null;
+  // Who is on the trip now. `members` keeps everyone, so old votes and expenses still have names.
+  const current = selectable(members);
   const inviteUrl = `${window.location.origin}/join/${trip.invite_code}`;
-  const overGroupSize = isOrganizer && trip.group_size !== null && members.length > trip.group_size;
+  const overGroupSize = isOrganizer && trip.group_size !== null && current.length > trip.group_size;
   const dates =
     trip.start_date && trip.end_date
       ? formatRange(trip.start_date, trip.end_date)
@@ -199,13 +204,13 @@ function TripHome() {
     <>
       <section className="panel">
         <h2 className="display flex items-baseline gap-2 text-xl">
-          Who&apos;s in <span className="tnum text-base text-ink-soft">{members.length}</span>
+          Who&apos;s in <span className="tnum text-base text-ink-soft">{current.length}</span>
         </h2>
         <ul data-testid="members" className="mt-3 flex flex-col gap-2.5">
           {members.map((m, i) => (
             <li key={m.id} className="flex items-center gap-3">
               <Avatar name={m.display_name} index={i} size={32} decorative />
-              <span className="font-semibold">{m.display_name}</span>
+              <span className={m.left_at ? "text-ink-soft" : "font-semibold"}>{m.display_name}</span>
               {m.role === "organizer" && <span className="chip">organizer</span>}
             </li>
           ))}
@@ -257,6 +262,10 @@ function TripHome() {
           </div>
         )}
       </section>
+
+      {isOrganizer && <TripSettings trip={trip} onSaved={refreshTrip} />}
+
+      {me && <TripExit trip={trip} members={members} meId={me.id} isOrganizer={isOrganizer} />}
     </>
   );
 
@@ -277,8 +286,8 @@ function TripHome() {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <AvatarStack people={members.map((m, i) => ({ name: m.display_name, index: i }))} size={44} />
-            <span className="text-sm font-semibold text-white/85">{members.length} going</span>
+            <AvatarStack people={current.map((m) => ({ name: m.display_name, index: members.indexOf(m) }))} size={44} />
+            <span className="text-sm font-semibold text-white/85">{current.length} going</span>
           </div>
         </header>
       ) : (

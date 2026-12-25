@@ -36,6 +36,19 @@ async function ok<T>(p: PromiseLike<{ data: T; error: unknown }>) {
 }
 
 describe("guest transfer", () => {
+  it("gives a ticket to a guest whose only trips are ones they left, and none with no trips", async () => {
+    expect(await ticket(await guest())).toBeNull();
+    const host = await guest();
+    const g = await guest();
+    const trip = await createTrip(host, "Left", "Priya");
+    await join(g, trip.invite_code, "Leo");
+    await ok(g.rpc("leave_trip", { p_trip: trip.id }));
+    const a = await account();
+    expect((await claim(a, await ticket(g))).error).toBeNull();
+    const rows = await membersOf(host, trip.id);
+    expect(rows.map((m) => [m.display_name, m.user_id])).toContainEqual(["Leo", await uidOf(a)]);
+  });
+
   it("moves a guest's trip, including the organizer role, and removes the guest", async () => {
     const g = await guest();
     const trip = await createTrip(g, "Mine", "Maya");

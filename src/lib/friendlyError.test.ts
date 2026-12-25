@@ -14,3 +14,9 @@ describe("friendlyError for the decision room", () => {
     expect(friendlyError({ message: "boom" }, "fallback")).toBe("fallback");
   });
 });
+
+describe("friendlyError for departed members", () => {
+  it("explains a split that includes someone who left", () => {
+    expect(friendlyError({ message: "someone in this split has left the trip" }, "x")).toBe("Someone you picked has left the trip.");
+  });
+});

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createTripAs } from "./helpers";
+import { createTripAs, joinAs } from "./helpers";
+import { psql } from "../tests/helpers/db";
 import { clearMail, uniqueEmail, waitForCode } from "../tests/helpers/mail";
 
 async function signIn(page: Page, email: string) {
@@ -41,7 +42,7 @@ test("guest trips on a second device move into the account", async ({ browser })
   await phone.page.waitForTimeout(1100);
   await signIn(phone.page, email);
   // The signed-in view waits for the move, so leaving the page now cannot cut it off.
-  await expect(phone.page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  await expect(phone.page.getByText("Anything from this browser's trips is now in your account.")).toBeVisible();
   for (const p of [phone.page, laptop.page]) {
     await p.goto("/trips");
     await expect(p.getByTestId("my-trips-list")).toContainText("Laptop trip");
@@ -65,7 +66,7 @@ test("a move that failed is retried after a reload", async ({ browser }) => {
   await expect(phone.page.getByText("Your earlier trips haven't moved over yet.")).toBeVisible();
   await expect(phone.page.getByRole("button", { name: "Try again" })).toBeVisible();
   await phone.page.reload();
-  await expect(phone.page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  await expect(phone.page.getByText("Anything from this browser's trips is now in your account.")).toBeVisible();
   expect(claims).toBe(2);
   await phone.page.goto("/trips");
   await expect(phone.page.getByTestId("my-trips-list")).toContainText("Phone trip");
@@ -251,10 +252,45 @@ test("a guest's open trip stays open in other tabs while it moves into an accoun
   await page.waitForTimeout(1100);
   await signIn(page, email);
   // Both tabs could have claimed the one-time ticket; the tab that signed in must be the one to report it.
-  await expect(page.getByText("The trips from this browser are now in your account.")).toBeVisible();
+  await expect(page.getByText("Anything from this browser's trips is now in your account.")).toBeVisible();
   await expect(trip.getByTestId("trip-name")).toHaveText("Phone trip");
   await trip.waitForTimeout(500);
   await expect(trip.getByTestId("trip-name")).toHaveText("Phone trip");
   await laptop.ctx.close();
+  await ctx.close();
+});
+
+test("trips a guest had left move into the account too, so deleting my data can reach them", async ({ browser }) => {
+  const email = uniqueEmail("e2e-left");
+  const laptop = await createTripAs(browser, "Laptop trip", "Maya");
+  await signIn(laptop.page, email);
+  const host = await createTripAs(browser, "Left trip", "Priya");
+  const phone = await joinAs(browser, host.inviteUrl, "Leo");
+  const tripId = new URL(host.page.url()).pathname.split("/").pop()!;
+  const row = `from public.members where trip_id = '${tripId}' and display_name = 'Leo'`;
+  const guestId = psql(`select user_id ${row}`);
+  psql(`update public.members set left_at = now() where trip_id = '${tripId}' and display_name = 'Leo'`);
+  await phone.page.waitForTimeout(1100); // one email per address per second
+  await signIn(phone.page, email);
+  const accountId = psql(`select id from auth.users where email = '${email}'`);
+  // Otherwise the row stays with a guest nobody can sign in as again, still showing the name.
+  expect(psql(`select user_id ${row}`)).toBe(accountId);
+  expect(psql(`select count(*) from auth.users where id = '${guestId}'`)).toBe("0");
+  await laptop.ctx.close();
+  await host.ctx.close();
+  await phone.ctx.close();
+});
+
+test("an account deletes its data and the email can be used again", async ({ browser }) => {
+  const email = uniqueEmail("e2e-delete");
+  const { ctx, page } = await createTripAs(browser, "Going", "Maya");
+  await signIn(page, email);
+  await page.getByRole("button", { name: "Delete my data" }).click();
+  await expect(page.getByTestId("deletion-plan")).toContainText(`Your account (${email}) and its sign-in are deleted.`);
+  await page.getByLabel('Type "delete" to confirm').fill("delete");
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.getByText("Your data has been deleted.")).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  expect(psql(`select count(*) from auth.users where email = '${email}'`)).toBe("0");
   await ctx.close();
 });

@@ -74,3 +74,11 @@ On the hosted Supabase project:
 4. **Authentication > Rate Limits**: check the email limit suits your traffic. The raised values in `supabase/config.jsonc` are for local tests only.
 
 Supabase also keeps a minimum interval between emails to the same person, about 60 seconds on a hosted project (1 second in `supabase/config.jsonc`, for tests). Someone who taps "Resend code" sooner is told to wait a minute, and the code they already have keeps working.
+
+## Privacy and deletion
+
+- Before going public, read `/privacy`, add a contact address for privacy requests (the page has none), and have it checked. It is not legal advice.
+- Apply the three `20261225000200` to `20261225000400` migrations with the others (departed members, leaving and deletion, transfer of left trips).
+- **Do not delete users from the Supabase dashboard or the admin API** as a way of handling a deletion request. Deleting an organizer's user that way deletes their whole trips, for everyone, with no handover: `trips.organizer_id` cascades. Only `delete_my_account` (the "Delete my data" button) passes a trip on first. Deleting a non-organizer that way only marks them departed, and leaves their name.
+- The auth audit log (`auth.audit_log_entries`) keeps entries with the person's email after their account is deleted, and nothing here removes them. `/privacy` says so. Check the hosted project's audit log storage and retention settings, and purge old entries if you promise full erasure.
+- Names written into text are not rewritten on deletion, for example the "saved by <name>" note on itinerary and budget items taken from a saved plan.

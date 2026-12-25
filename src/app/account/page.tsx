@@ -3,13 +3,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { DeleteAccount } from "@/components/DeleteAccount";
 import { useAccountEmail } from "@/lib/sessionUser";
 import { accountMessage, claimPendingTransfer, confirmCode, isEmail, requestCode, signOut, type TransferResult } from "@/lib/account";
 import { setCodeStep, useCodeStep } from "@/lib/codeStep";
 
 const TRANSFER_NOTE: Record<TransferResult, string | null> = {
   none: null,
-  moved: "The trips from this browser are now in your account.",
+  // Not "the trips": a trip the guest had left moves too, and is not listed anywhere.
+  moved: "Anything from this browser's trips is now in your account.",
   expired: "This browser's earlier trips were already moved, or the transfer ran out of time. Check My Trips, and open an invite link to rejoin any that are missing.",
   failed: "Your earlier trips haven't moved over yet.",
 };
@@ -25,6 +27,7 @@ export default function AccountPage() {
   const [transfer, setTransfer] = useState<TransferResult>("none");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   // Already signed in when the page opens: finish a move that failed before a reload.
   useEffect(() => {
@@ -68,6 +71,7 @@ export default function AccountPage() {
     e.preventDefault();
     if (!isEmail(email)) return setError("Enter a valid email address.");
     setResent(false);
+    setDeleted(false);
     void run(() => request(email.trim()));
   }
 
@@ -130,6 +134,12 @@ export default function AccountPage() {
     <main className="page flex-1 pb-20">
       <div className="mx-auto mt-4 max-w-xl">
         <h1 className="display text-4xl">{signedIn ? "Your account" : "Sign in"}</h1>
+
+        {deleted && (
+          <p role="status" className="note mt-4">
+            Your data has been deleted.
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="alert mt-4">
@@ -218,6 +228,18 @@ export default function AccountPage() {
             </p>
           </form>
         )}
+
+        <DeleteAccount
+          onDeleted={() => {
+            setDeleted(true);
+            setCodeStep(null);
+            setTransfer("none");
+            setAskAbandon(false);
+            setError(null);
+            setEmail("");
+            setCode("");
+          }}
+        />
       </div>
     </main>
   );

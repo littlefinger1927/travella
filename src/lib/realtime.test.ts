@@ -80,7 +80,7 @@ describe("subscribeToTrip", () => {
     expect(f.raw.channel).toHaveBeenCalledWith(`decide-${trip}`);
     expect(f.listeners.filter((l) => l.type === "postgres_changes" && l.opts.event === "*")).toHaveLength(tripFilters(trip).length);
     const deletes = f.listeners.filter((l) => l.opts.event === "DELETE");
-    expect(deletes.map((l) => l.opts.table).sort()).toEqual([...DELETE_TABLES].sort());
+    expect(deletes.map((l) => l.opts.table).sort()).toEqual([...DELETE_TABLES, "trips"].sort());
     expect(deletes.every((l) => l.opts.filter === undefined)).toBe(true);
     expect(f.subscribe).toHaveBeenCalledTimes(1);
     expect(f.listeners.filter((l) => l.type === "system")).toHaveLength(1);
@@ -170,6 +170,19 @@ describe("subscribeToTrip", () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(h.onDataChanged).toHaveBeenCalledTimes(1);
     expect(h.onTripChanged).not.toHaveBeenCalled();
+  });
+
+  it("reloads the trip when this trip is deleted, not another", async () => {
+    const f = fakeClient();
+    const h = handlers();
+    subscribeToTrip(f.client, trip, () => h);
+    const del = f.listeners.find((l) => l.opts.event === "DELETE" && l.opts.table === "trips")!;
+    del.cb({ old: { id: "22222222-2222-4222-8222-222222222222" } });
+    await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS + 1);
+    expect(h.onTripChanged).not.toHaveBeenCalled();
+    del.cb({ old: { id: trip } });
+    await vi.advanceTimersByTimeAsync(RELOAD_DEBOUNCE_MS + 1);
+    expect(h.onTripChanged).toHaveBeenCalledTimes(1);
   });
 
   it("cleans up: removes the channel and drops pending or late reloads", async () => {
