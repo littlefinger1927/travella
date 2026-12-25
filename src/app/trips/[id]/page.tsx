@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Avatar, AvatarStack } from "@/components/Avatar";
 import { DecideSection } from "@/components/DecideSection";
+import { TripExit } from "@/components/TripExit";
 import { TripSettings } from "@/components/TripSettings";
 import type { TripMember } from "@/components/types";
 import { claimPendingTransfer } from "@/lib/account";
@@ -263,6 +264,8 @@ function TripHome() {
       </section>
 
       {isOrganizer && <TripSettings trip={trip} onSaved={refreshTrip} />}
+
+      {me && <TripExit trip={trip} members={members} meId={me.id} isOrganizer={isOrganizer} />}
     </>
   );
 

@@ -89,3 +89,56 @@ test("dates locked while the edit form is open are kept, and cannot then be clea
   await expect(org.page.getByTestId("dates-locked")).toHaveText("Dates locked: May 3 to May 6");
   await org.ctx.close();
 });
+
+test("a member leaves, drops out of new splits, and can rejoin", async ({ browser }) => {
+  const org = await createTripAs(browser, "Leaving", "Maya");
+  const leo = await joinAs(browser, org.inviteUrl, "Leo");
+  // Leo owes half of a dinner: leaving says so and does not block.
+  await openTab(org.page, "Budget");
+  const add = org.page.getByRole("form", { name: "Add expense" });
+  await add.getByLabel("What was it for?").fill("Dinner");
+  await add.getByLabel("Amount").fill("90");
+  await expect(add.getByRole("checkbox", { name: /Leo/ })).toBeChecked({ timeout: 15_000 });
+  await add.getByRole("button", { name: "Add expense" }).click();
+  await expect(org.page.getByTestId("balance").filter({ hasText: "Leo" })).toContainText("owes $45.00");
+
+  await leo.page.getByRole("button", { name: "Leave trip" }).click();
+  await expect(leo.page.getByText("You still owe $45.00.")).toBeVisible();
+  await expect(leo.page.getByText("Your votes, free days and spending limit are removed.")).toBeVisible();
+  await accessible(leo.page);
+  await leo.page.getByRole("button", { name: "Yes, leave" }).click();
+  await expect(leo.page).toHaveURL(/\/trips$/);
+  await expect(leo.page.getByTestId("my-trips-empty")).toBeVisible();
+
+  await openTab(org.page, "Overview");
+  await expect(org.page.getByTestId("members")).toContainText("Leo (left)", { timeout: 15_000 });
+  await openTab(org.page, "Budget");
+  await expect(add.getByRole("checkbox", { name: /Leo/ })).toHaveCount(0);
+
+  await leo.page.goto(org.inviteUrl);
+  await leo.page.getByLabel("Your name").fill("Leo");
+  await leo.page.getByRole("button", { name: "Join trip" }).click();
+  await expect(leo.page.getByTestId("members")).toContainText("Leo");
+  await expect(leo.page.getByTestId("members")).not.toContainText("(left)");
+  await org.ctx.close();
+  await leo.ctx.close();
+});
+
+test("the organizer deletes the trip by typing its name", async ({ browser }) => {
+  const org = await createTripAs(browser, "Doomed", "Maya");
+  const leo = await joinAs(browser, org.inviteUrl, "Leo");
+  await org.page.getByRole("button", { name: "Delete trip" }).click();
+  await expect(org.page.getByText("This deletes “Doomed” for you and Leo. It cannot be undone.")).toBeVisible();
+  await expect(org.page.getByTestId("trip-contents")).toContainText("0 expenses");
+  await expect(org.page.getByTestId("trip-contents")).toContainText("The member list and the invite link");
+  const confirm = org.page.getByRole("button", { name: "Delete for everyone" });
+  await expect(confirm).toBeDisabled();
+  await org.page.getByLabel("Type the trip name to confirm").fill("Doomed");
+  await accessible(org.page);
+  await confirm.click();
+  await expect(org.page).toHaveURL(/\/trips$/);
+  await expect(org.page.getByTestId("my-trips-empty")).toBeVisible();
+  await expect(leo.page.getByRole("heading", { name: "This trip is private" })).toBeVisible({ timeout: 15_000 });
+  await org.ctx.close();
+  await leo.ctx.close();
+});
