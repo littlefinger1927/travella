@@ -43,6 +43,8 @@ async function prepareTransfer(guestId: string): Promise<void> {
   if (error) throw error;
   if (!count) return dropTicket();
   const { data, error: rpcError } = await supabase.rpc("create_guest_transfer");
+  // Already an account on the server (it was confirmed elsewhere): its trips are safe where they are.
+  if (rpcError?.message.includes("only a guest can do this")) return dropTicket();
   if (rpcError) throw rpcError;
   localStorage.setItem(TRANSFER_KEY, JSON.stringify({ secret: data as string, guestId } satisfies Ticket));
 }
@@ -91,8 +93,9 @@ export function confirmCode(flow: CodeFlow, email: string, code: string): Promis
     const { data: before, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     const guest = before.session?.user;
-    // The guest may have started a first trip after the code was sent.
-    if (guest?.is_anonymous && readTicket()?.guestId !== guest.id) await prepareTransfer(guest.id);
+    // Always a fresh ticket, while the guest session still exists to make one: the stored one may be expired
+    // or replaced on the server, and the guest may have started a first trip after the code was sent.
+    if (guest?.is_anonymous) await prepareTransfer(guest.id);
     const { data, error } = await supabase.auth.verifyOtp({
       email: normalize(email),
       token: code.trim(),

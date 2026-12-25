@@ -109,12 +109,27 @@ describe("requestCode", () => {
 });
 
 describe("confirmCode and claiming", () => {
+  it("still checks the code when this guest is already an account on the server", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "only a guest can do this" } });
+    auth.verifyOtp.mockResolvedValue({ data: { user: null }, error: { message: "Error confirm email" } });
+    await expect(confirmCode("upgrade", "a@b.co", "123456")).rejects.toMatchObject({ message: "Error confirm email" });
+  });
+
+  it("replaces this guest's old ticket just before the code is checked, and claims with the new one", async () => {
+    // The stored ticket can be dead on the server: expired, or replaced by a resend whose reply was lost.
+    putTicket("dead");
+    rpc.mockImplementation(async (name: string) => ({ data: name === "create_guest_transfer" ? "fresh" : 1, error: null }));
+    signsInAs("acct");
+    await expect(confirmCode("existing", "a@b.co", "123456")).resolves.toBe("moved");
+    expect(rpc.mock.calls).toEqual([["create_guest_transfer"], ["claim_guest_transfer", { p_secret: "fresh" }]]);
+  });
+
   it("verifies an upgrade and drops any stale ticket", async () => {
     putTicket("old");
     await expect(confirmCode("upgrade", "a@b.co", " 123456 ")).resolves.toBe("none");
     expect(auth.verifyOtp).toHaveBeenCalledWith({ email: "a@b.co", token: "123456", type: "email_change" });
     expect(store.has(TRANSFER_KEY)).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalledWith("claim_guest_transfer", expect.anything());
   });
 
   it("claims the ticket after signing in to an existing account", async () => {
@@ -122,7 +137,7 @@ describe("confirmCode and claiming", () => {
     signsInAs("acct");
     await expect(confirmCode("existing", "a@b.co", "123456")).resolves.toBe("moved");
     expect(auth.verifyOtp).toHaveBeenCalledWith({ email: "a@b.co", token: "123456", type: "email" });
-    expect(rpc).toHaveBeenCalledWith("claim_guest_transfer", { p_secret: "s" });
+    expect(rpc).toHaveBeenCalledWith("claim_guest_transfer", { p_secret: "secret" });
     expect(store.has(TRANSFER_KEY)).toBe(false);
   });
 
@@ -131,7 +146,7 @@ describe("confirmCode and claiming", () => {
     putTicket("s");
     signsInAs("other-device");
     await expect(confirmCode("upgrade", "a@b.co", "123456")).resolves.toBe("moved");
-    expect(rpc).toHaveBeenCalledWith("claim_guest_transfer", { p_secret: "s" });
+    expect(rpc).toHaveBeenCalledWith("claim_guest_transfer", { p_secret: "secret" });
   });
 
   it("takes a ticket at the last moment for a trip made after the code was sent", async () => {

@@ -28,7 +28,9 @@ export type MyTripsResult = {
  * Never signs in: no session means an empty list.
  */
 export async function loadMyTrips(): Promise<MyTripsResult> {
-  const { data: sessionData } = await supabase.auth.getSession();
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  // A failed refresh is not "no trips": let the page offer Retry.
+  if (sessionError) throw sessionError;
   const uid = sessionData.session?.user.id;
   if (!uid) return { hasSession: false, trips: [], truncated: false };
   const { data, error } = await supabase
