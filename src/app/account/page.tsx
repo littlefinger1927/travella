@@ -7,6 +7,7 @@ import { DeleteAccount } from "@/components/DeleteAccount";
 import { useAccountEmail } from "@/lib/sessionUser";
 import { accountMessage, claimPendingTransfer, confirmCode, isEmail, requestCode, signOut, type TransferResult } from "@/lib/account";
 import { setCodeStep, useCodeStep } from "@/lib/codeStep";
+import { emailSignIn } from "@/lib/features";
 
 const TRANSFER_NOTE: Record<TransferResult, string | null> = {
   none: null,
@@ -133,7 +134,7 @@ export default function AccountPage() {
   return (
     <main className="page flex-1 pb-20">
       <div className="mx-auto mt-4 max-w-xl">
-        <h1 className="display text-4xl">{signedIn ? "Your account" : "Sign in"}</h1>
+        <h1 className="display text-4xl">{signedIn ? "Your account" : emailSignIn ? "Sign in" : "Your data"}</h1>
 
         {deleted && (
           <p role="status" className="note mt-4">
@@ -192,6 +193,10 @@ export default function AccountPage() {
               </div>
             )}
           </div>
+        ) : !emailSignIn ? (
+          <p className="panel mt-6 text-ink-soft">
+            Signing in by email isn&apos;t available yet. Your trips are tied to this browser, so keep using this one.
+          </p>
         ) : step === null ? (
           <form onSubmit={send} noValidate className="panel mt-6">
             <p className="text-ink-soft">

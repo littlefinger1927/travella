@@ -7,6 +7,7 @@ export const metadata: Metadata = {
 };
 
 const h2 = "display mt-8 text-2xl";
+const contact = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
 
 export default function PrivacyPage() {
   return (
@@ -63,6 +64,18 @@ export default function PrivacyPage() {
           <li>The sign-in log, which can still include your email address.</li>
           <li>Activities you saved in your browser, until you clear the browser&apos;s data.</li>
         </ul>
+        {contact && (
+          <>
+            <h2 className={h2}>Contact</h2>
+            <p className="mt-2">
+              For a question or a deletion request, email{" "}
+              <a href={`mailto:${contact}`} className="underline underline-offset-2">
+                {contact}
+              </a>
+              .
+            </p>
+          </>
+        )}
       </div>
     </main>
   );
