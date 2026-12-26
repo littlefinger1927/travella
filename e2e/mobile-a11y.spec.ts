@@ -92,6 +92,8 @@ test("axe finds no serious or critical problems on any route or trip tab", async
   for (const path of STATIC_ROUTES) {
     await page.goto(path);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    // Judge the settled page: the home calendar fades in, and half-faded text fails contrast.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
     await scan(page, path);
   }
   const { org, friend } = await richTrip(browser);
