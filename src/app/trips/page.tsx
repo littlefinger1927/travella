@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { loadMyTrips, type MyTripsResult } from "@/lib/myTripsApi";
 import { MY_TRIPS_LIMIT, STATUS_TEXT, tripDatesText } from "@/lib/myTrips";
 import { claimPendingTransfer } from "@/lib/account";
+import { emailSignIn } from "@/lib/features";
 import { useAccountEmail, useSessionUserId } from "@/lib/sessionUser";
 
 /** Keyed by person: when someone signs in or out, here or in another tab, the list starts again. */
@@ -119,11 +120,16 @@ function MyTrips({ ready }: { ready: boolean }) {
 
       {account === null && (
         <p className="mt-10 max-w-[34rem] text-sm text-ink-soft">
-          Your trips are tied to this browser.{" "}
-          <Link href="/account" className="py-3.5 underline">
-            Sign in
-          </Link>{" "}
-          to keep them if you clear it or switch devices.
+          Your trips are tied to this browser.
+          {emailSignIn && (
+            <>
+              {" "}
+              <Link href="/account" className="py-3.5 underline">
+                Sign in
+              </Link>{" "}
+              to keep them if you clear it or switch devices.
+            </>
+          )}
         </p>
       )}
     </main>

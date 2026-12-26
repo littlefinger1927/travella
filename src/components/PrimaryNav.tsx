@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
+import { emailSignIn } from "@/lib/features";
 import { useAccountEmail } from "@/lib/sessionUser";
 
 const LINKS = [
@@ -24,7 +25,7 @@ export function activeNavHref(pathname: string | null): string | null {
 
 function NavLinks({ current }: { current: string | null }) {
   const account = useAccountEmail();
-  const links = [...LINKS, { href: "/account", label: account ? "Account" : "Sign in" }];
+  const links = [...LINKS, { href: "/account", label: account || !emailSignIn ? "Account" : "Sign in" }];
   return (
     <ul className="flex items-center sm:gap-3">
       {links.map((l) => {
