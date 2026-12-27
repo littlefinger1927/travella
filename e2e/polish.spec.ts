@@ -154,3 +154,23 @@ test("a new trip shows no rows of zeros", async ({ browser }) => {
   await expect(main.getByText("$0.00")).toHaveCount(0);
   await ctx.close();
 });
+
+test("the empty destination results show a signpost that answers the pointer, then give way to results", async ({ page }) => {
+  await page.goto("/destinations");
+  const sign = page.locator('[data-hairline="signpost"]');
+  await expect(sign.locator("svg path.hi")).toHaveCount(1);
+  await expect(sign).toHaveAttribute("aria-hidden", "true");
+  const before = await sign.locator("svg").innerHTML();
+  await sign.scrollIntoViewIfNeeded();
+  const box = (await sign.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6);
+  await expect.poll(() => sign.locator("svg").innerHTML()).not.toBe(before);
+  const form = page.getByRole("form", { name: "Destination finder" });
+  await form.getByLabel("Budget amount", { exact: true }).fill("6000");
+  await form.getByLabel("How many people?").fill("4");
+  await form.getByLabel("Nights", { exact: true }).fill("4");
+  await form.getByLabel("Departure region").selectOption({ label: "Europe" });
+  await form.getByRole("button", { name: "Find destinations" }).click();
+  await expect(page.getByTestId("finder-row").first()).toBeVisible();
+  await expect(sign).toHaveCount(0);
+});
