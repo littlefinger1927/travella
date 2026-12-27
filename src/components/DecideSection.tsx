@@ -187,7 +187,11 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
               <p className="display text-2xl leading-snug" data-testid="next-step">
                 {next}
                 {trip.status === "locked" && (
-                  <button type="button" onClick={() => onTabChange("activities")} className="btn btn-primary mt-2 flex font-sans text-base">
+                  <button type="button" onClick={() => {
+                      onTabChange("activities");
+                      // This button is about to be hidden with its panel; leave focus on the tab it opened.
+                      document.getElementById(tabDomId("activities"))?.focus();
+                    }} className="btn btn-primary mt-2 flex font-sans text-base">
                     Go to Activities
                   </button>
                 )}

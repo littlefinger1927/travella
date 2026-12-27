@@ -42,6 +42,7 @@ test("trip screens lead with content and drop finished controls", async ({ brows
   await expect(page.getByRole("button", { name: /^Lock dates/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Go to Activities" }).click();
   await expect(page.getByRole("tab", { name: /^Activities/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /^Activities/ })).toBeFocused();
 
   await page.getByLabel("What is it?").fill("Alfama walking tour");
   await page.getByRole("button", { name: "Propose" }).click();
@@ -70,6 +71,8 @@ test("trip screens lead with content and drop finished controls", async ({ brows
 test("on a phone, Explore shows results first and keeps filters behind a button", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/explore");
+  // Wait for the page itself; until then the filters are "hidden" only because nothing is there yet.
+  await expect(page.getByTestId("activity-card").first()).toBeVisible();
   await expect(page.locator("label", { hasText: /^Price/ })).toBeHidden();
   const first = (await page.getByTestId("activity-card").first().boundingBox())!;
   expect(first.y).toBeLessThan(844);
@@ -80,4 +83,48 @@ test("on a phone, Explore shows results first and keeps filters behind a button"
 test("an expired invite offers a way onward", async ({ page }) => {
   await page.goto("/join/not-a-real-code");
   await expect(page.getByRole("main").getByRole("link", { name: "Start a trip" })).toBeVisible();
+});
+
+test("opened forms take focus, can be closed, and locked dates say how to change them", async ({ browser }) => {
+  const { ctx, page } = await createTripAs(browser, "Fixes trip", "Maya");
+  await lockMay3to4(page);
+  await expect(page.getByText("To change them, use Edit trip.")).toBeVisible();
+
+  await openTab(page, "Activities");
+  await page.getByLabel("What is it?").fill("Alfama walking tour");
+  await page.getByRole("button", { name: "Propose" }).click();
+  await expect(page.getByTestId("proposal")).toBeVisible();
+  await page.reload();
+  await openTab(page, "Activities");
+  await page.getByRole("button", { name: "Add an idea" }).click();
+  await expect(page.getByLabel("What is it?")).toBeFocused();
+
+  await openTab(page, "Budget");
+  const budget = page.getByRole("region", { name: "Budget", exact: true });
+  await budget.getByLabel("Budget amount").fill("2000");
+  await budget.getByRole("button", { name: "Save budget" }).click();
+  await expect(budget.getByRole("button", { name: "Edit budget" })).toBeFocused();
+  await budget.getByRole("button", { name: "Edit budget" }).click();
+  await expect(budget.getByLabel("Budget amount")).toBeFocused();
+  await budget.getByLabel("Budget amount").fill("9");
+  await budget.getByRole("button", { name: "Cancel" }).click();
+  await expect(budget.getByLabel("Budget amount")).toBeHidden();
+  await expect(budget.getByRole("button", { name: "Edit budget" })).toBeFocused();
+  await expect(budget.getByTestId("budget-summary")).toContainText("$2,000.00");
+
+  await openTab(page, "Itinerary");
+  const plans = page.getByRole("region", { name: "Plans", exact: true });
+  await expect(plans.getByRole("link", { name: "Get plan ideas" })).toHaveCount(0);
+  await expect(plans.getByRole("link", { name: "Plan a separate trip" })).toBeVisible();
+  await ctx.close();
+});
+
+test("on a phone, Explore says how many filters are on and can clear them", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/explore?destination=lisbon");
+  await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
+  await expect(page.getByTestId("result-count")).toContainText("48 of 48");
+  await expect(page.getByTestId("result-count")).toBeFocused();
 });

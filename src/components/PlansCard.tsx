@@ -332,7 +332,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
         <p className="text-sm text-ink-soft">
           Ideas from the trip builder, all sample estimates in US dollars.{" "}
           <Link href="/plan" className="font-semibold text-cobalt-deep underline underline-offset-2">
-            Make more plans
+            Plan a separate trip
           </Link>
         </p>
       </div>
@@ -352,12 +352,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
         </div>
       )}
       {visible.length === 0 ? (
-        <div className="mt-4">
-          <p className="text-ink-soft">No plans yet. Answer a few questions in the trip builder to get ideas.</p>
-          <Link href="/plan" className="btn btn-quiet mt-3">
-            Get plan ideas
-          </Link>
-        </div>
+        <p className="mt-4 text-ink-soft">No plans yet. A plan is saved here when a trip is started from the trip builder.</p>
       ) : (
         <ul className="mt-2 flex flex-col">
           {visible.map((p) => (
