@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         <ul className="mt-2 list-disc pl-5">
           <li>Your email address, if you enter it to sign in.</li>
           <li>The names people type when they create or join a trip.</li>
-          <li>What goes into a trip: dates, free days, votes, ideas, itinerary, expenses, payments, budgets, saved plans and most planner answers. Everyone in the trip can see it.</li>
+          <li>What goes into a trip: dates, free days, votes, ideas, itinerary, expenses, payments, budgets, booking records, saved plans and most planner answers. Everyone in the trip can see it.</li>
           <li>Your spending limit. It is private unless you choose to share it. Once enough people have set one, the group sees one rounded typical figure.</li>
           <li>Technical records of signing in, including as a guest: IP address, browser type and a log of sign-in events.</li>
           <li>In your browser: your session, activities you saved, and while you are signing in, your email address and a short-lived code that moves your trips over.</li>

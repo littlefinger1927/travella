@@ -9,6 +9,8 @@ import { loadItinerary } from "@/lib/itineraryApi";
 import { loadMoney, type MoneyData } from "@/lib/expensesApi";
 import { loadBudget, EMPTY_BUDGET, type BudgetData } from "@/lib/budgetApi";
 import { loadPlans, EMPTY_PLANS, type PlansData } from "@/lib/plannerApi";
+import { loadBookings, type Booking } from "@/lib/bookingsApi";
+import { BookingsCard } from "./BookingsCard";
 import { BudgetCard } from "./BudgetCard";
 import { PlansCard } from "./PlansCard";
 import { ExpensesCard } from "./ExpensesCard";
@@ -45,6 +47,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
   const [money, setMoney] = useState<MoneyData>({ expenses: [], settlements: [] });
   const [budget, setBudget] = useState<BudgetData>(EMPTY_BUDGET);
   const [plans, setPlans] = useState<PlansData>(EMPTY_PLANS);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [prefill, setPrefill] = useState<ItineraryPrefill | null>(null);
   const [failed, setFailed] = useState(false);
   const tripId = trip.id;
@@ -56,6 +59,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
   const moneyIdsRef = useRef<ReadonlySet<string>>(new Set());
   const budgetIdsRef = useRef<ReadonlySet<string>>(new Set());
   const planIdsRef = useRef<ReadonlySet<string>>(new Set());
+  const bookingIdsRef = useRef<ReadonlySet<string>>(new Set());
 
   // Only the most recent request may update the screen; older responses are dropped.
   const requestCounter = useRef(0);
@@ -78,12 +82,13 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
     const id = ++requestCounter.current;
     const request = (async () => {
       try {
-        const [next, nextItems, nextMoney, nextBudget, nextPlans] = await Promise.all([
+        const [next, nextItems, nextMoney, nextBudget, nextPlans, nextBookings] = await Promise.all([
           loadDecideData(tripId),
           itineraryOpenRef.current ? loadItinerary(tripId) : Promise.resolve([] as ItineraryItem[]),
           loadMoney(tripId),
           loadBudget(tripId, meId),
           loadPlans(tripId),
+          loadBookings(tripId),
         ]);
         if (!mounted.current || id !== requestCounter.current) return;
         dataRef.current = next;
@@ -96,6 +101,8 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
         planIdsRef.current = new Set([...nextPlans.proposals.map((p) => p.id), ...nextPlans.votes.map((v) => v.id)]);
         setBudget(nextBudget);
         setPlans(nextPlans);
+        bookingIdsRef.current = new Set(nextBookings.map((b) => b.id));
+        setBookings(nextBookings);
         setFailed(false);
       } catch (err) {
         if (!mounted.current || id !== requestCounter.current) return;
@@ -116,7 +123,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
   useTripRealtime(tripId, {
     onTripChanged,
     onDataChanged: reload,
-    knowsRow: (id) => (dataRef.current?.rowIds.has(id) ?? false) || itemIdsRef.current.has(id) || moneyIdsRef.current.has(id) || budgetIdsRef.current.has(id) || planIdsRef.current.has(id),
+    knowsRow: (id) => (dataRef.current?.rowIds.has(id) ?? false) || itemIdsRef.current.has(id) || moneyIdsRef.current.has(id) || budgetIdsRef.current.has(id) || planIdsRef.current.has(id) || bookingIdsRef.current.has(id),
   });
 
   const appliedDestination = plans.proposals.find((p) => p.status === "applied" && p.plan)?.plan?.destinationId ?? null;
@@ -263,7 +270,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
             "budget",
             <>
               {notice}
-              <BudgetCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} budget={budget} money={money} onChanged={reload} onTripChanged={onTripChanged} />
+              <BudgetCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} budget={budget} money={money} bookings={bookings} onChanged={reload} onTripChanged={onTripChanged} />
               <ExpensesCard
                 trip={trip}
                 members={members}
@@ -272,7 +279,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
                 money={money}
                 onChanged={reload}
                 onTripChanged={onTripChanged}
-                budgetLocked={trip.budget_minor !== null || budget.items.length > 0}
+                budgetLocked={trip.budget_minor !== null || budget.items.length > 0 || bookings.some((b) => b.amount_minor !== null)}
               />
             </>,
           )}
@@ -280,6 +287,16 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
             "bookings",
             <>
               {notice}
+              <BookingsCard
+                trip={trip}
+                members={members}
+                me={me}
+                isOrganizer={isOrganizer}
+                bookings={bookings}
+                items={budget.items}
+                expenses={money.expenses}
+                onChanged={reload}
+              />
               <BookingsPanel proposals={data.proposals} exploreHref={exploreHref} votesHref={`/trips/${trip.id}?tab=votes`} />
             </>,
           )}
@@ -295,13 +312,13 @@ function BookingsPanel({ proposals, exploreHref, votesHref }: { proposals: Decid
     <section aria-labelledby="bookings-heading">
       <div className="border-b-2 border-ink pb-2">
         <h2 id="bookings-heading" className="display text-3xl">
-          Bookings
+          Still to book
         </h2>
       </div>
       {confirmed.length === 0 ? (
         <div className="mt-4 max-w-[40rem]" data-testid="bookings-empty">
           <p className="text-ink-soft">
-            Nothing is confirmed yet. Once the organizer confirms an activity, it shows up here. Booking links appear when a booking
+            No activities are confirmed yet. Once the organizer confirms one, it shows up here. Booking links appear when a booking
             partner is connected.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">

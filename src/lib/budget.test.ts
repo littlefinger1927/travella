@@ -378,3 +378,42 @@ describe("barSegments", () => {
     expect(seg(null, [], 0)).toEqual({ confirmed: 0, estimated: 0, over: 0, empty: 10000 });
   });
 });
+
+describe("bookings in the dashboard", () => {
+  const trip = { budget_minor: 500000, budget_mode: "total" as const, group_size: 4, start_date: null, end_date: null, status: "planning" as const };
+  const hotel = { id: "i1", category: "accommodation" as const, amount_minor: 140000, pricing_unit: "per_group" as const, member_id: null, settled_by_expense_id: null };
+  const booking = { id: "b1", category: "accommodation", status: "booked" as const, amount_minor: 150000, budget_item_id: "i1", expense_id: null };
+  const run = (bookings: (typeof booking | Record<string, unknown>)[], expenses: { id: string; amount_minor: number; category: string }[] = [], items = [hotel]) =>
+    computeDashboard({ trip, headcount: 4, items, expenses, bookings: bookings as never });
+
+  it("a booked booking counts as confirmed and replaces its estimate", () => {
+    const d = run([booking]);
+    expect(d.confirmedTotal).toBe(150000);
+    expect(d.estimatedTotal).toBe(0);
+    expect(d.plannedTotal).toBe(150000);
+    expect(d.categoryTotals.accommodation).toEqual({ estimated: 0, confirmed: 150000, planned: 150000 });
+  });
+
+  it("any other status leaves the estimate counting", () => {
+    for (const status of ["planned", "selected", "pending", "cancelled"]) {
+      const d = run([{ ...booking, status }]);
+      expect([d.confirmedTotal, d.estimatedTotal], status).toEqual([0, 140000]);
+    }
+  });
+
+  it("a booking with no amount leaves the estimate counting", () => {
+    expect(run([{ ...booking, amount_minor: null }]).plannedTotal).toBe(140000);
+  });
+
+  it("an expense wins over the booking, whether linked to it or to its planned cost", () => {
+    const expense = { id: "e1", amount_minor: 155000, category: "accommodation" };
+    expect(run([{ ...booking, expense_id: "e1" }], [expense]).plannedTotal).toBe(155000);
+    expect(run([booking], [expense], [{ ...hotel, settled_by_expense_id: "e1" as never }]).plannedTotal).toBe(155000);
+  });
+
+  it("a booking without a planned cost adds to the total", () => {
+    const d = run([{ ...booking, budget_item_id: null }]);
+    expect(d.plannedTotal).toBe(290000);
+    expect(d.remaining).toBe(210000);
+  });
+});

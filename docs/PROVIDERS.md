@@ -63,3 +63,12 @@ read -rs GYG; curl -s -H "X-ACCESS-TOKEN: $GYG" "https://api.getyourguide.com/1/
 ## Residual risk
 
 The rate limiter and cache are in the memory of one server instance and are best effort: each instance, restart or serverless cold start has its own, so the real ceiling is the number of instances times the limits, and a determined caller can exceed them. They exist to blunt accidental and casual abuse of the partner quota, not to stop a deliberate one. Production needs a shared limiter (for example Redis) or an edge or firewall rate limit in front of `/api/providers/search`, and `TRUSTED_PROXY_HOPS` set to the true number of proxies. Callers sharing the unknown bucket can still crowd each other out of real calls (cache hits keep working); that is the price of not trusting a header we cannot trust.
+
+## Gemini (optional AI reading of trip requests)
+
+Status: **never run with a real key.** Written from the Interactions API documentation (read 2026-12-27) and tested with fixtures.
+
+- What it does: reads the "Describe your trip" box on `/plan` into form answers. It only fills gaps the built-in reader left, and never produces prices. Sentences about health, diet or religion, emails and phone numbers are removed before anything is sent.
+- Turn on: create a key at https://aistudio.google.com/ , set `GEMINI_API_KEY` and `AI_PLANNING_ENABLED=true` on the server. `GEMINI_MODEL` defaults to `gemini-3.8-flash`.
+- **Before turning it on for real people** (Gemini API Additional Terms, effective 2026-03-23): on the free tier Google may use what is sent to improve its products, human reviewers may read it, and the terms say not to submit personal information. Apps offered to users in the EEA, Switzerland or the UK may use **only paid services** (a Cloud Billing account). Read the current terms yourself.
+- Limits: 30 AI readings a minute per server instance; identical requests are cached for an hour.

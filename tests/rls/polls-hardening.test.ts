@@ -130,6 +130,7 @@ describe.skipIf(!dockerAvailable)("opaque primary keys and trip_id columns", () 
       where pubname = 'supabase_realtime' and schemaname = 'public' order by 1;
     `);
     expect(out.split("\n")).toEqual([
+      "bookings",
       "budget_items",
       "date_availability",
       "date_option_votes",

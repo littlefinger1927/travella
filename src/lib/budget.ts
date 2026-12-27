@@ -10,7 +10,10 @@
  * - Budget total = budget_minor (total mode) or budget_minor x headcount (per_person mode).
  * - A shared per_person item costs amount x headcount; a shared per_group item costs amount; an
  *   individual item (member_id set) costs amount either way (one person).
- * - Planned = unsettled estimates + all confirmed expenses. An estimate whose settled_by_expense_id
+ * - Booked bookings with an amount are confirmed money too. One amount counts, in the order
+ *   expense, booking, estimate: a booking linked to a known expense (directly or through its planned
+ *   cost) is not counted, and an estimate covered by a counted booking or an expense is not either.
+ * - Planned = unsettled estimates + counted bookings + all confirmed expenses. An estimate whose settled_by_expense_id
  *   points at an expense we know about is NOT counted: the expense is. Deleting the expense clears
  *   the link in the database; a link to an expense we do not have is treated as unsettled.
  * - Rounding: round half up to a whole minor unit (5 / 2 -> 3). Used for perPerson, dailyAverage
@@ -56,6 +59,17 @@ export type BudgetItem = {
 };
 
 export type BudgetExpense = { id: string; amount_minor: number; category: string };
+
+export type BookingStatus = "planned" | "selected" | "pending" | "booked" | "cancelled";
+
+export type BudgetBooking = {
+  id: string;
+  category: string;
+  status: BookingStatus;
+  amount_minor: number | null;
+  budget_item_id: string | null;
+  expense_id: string | null;
+};
 
 export type CategoryTotal = { estimated: number; confirmed: number; planned: number };
 
@@ -120,8 +134,9 @@ export function computeDashboard(input: {
   headcount: number;
   items: readonly BudgetItem[];
   expenses: readonly BudgetExpense[];
+  bookings?: readonly BudgetBooking[];
 }): Dashboard {
-  const { trip, headcount, items, expenses } = input;
+  const { trip, headcount, items, expenses, bookings = [] } = input;
   const totals = emptyTotals();
   const known = new Set(expenses.map((e) => e.id));
 
@@ -131,9 +146,25 @@ export function computeDashboard(input: {
     totals[category].confirmed += e.amount_minor;
     confirmedTotal += e.amount_minor;
   }
+  const settled = new Set(items.filter((i) => i.settled_by_expense_id !== null && known.has(i.settled_by_expense_id)).map((i) => i.id));
+  const booked = new Set<string>();
+  for (const b of bookings) {
+    if (b.status !== "booked" || b.amount_minor === null) continue;
+    if (b.expense_id !== null && known.has(b.expense_id)) {
+      if (b.budget_item_id !== null) booked.add(b.budget_item_id);
+      continue;
+    }
+    if (b.budget_item_id !== null) {
+      if (settled.has(b.budget_item_id)) continue;
+      booked.add(b.budget_item_id);
+    }
+    const category: BudgetCategory = isBudgetCategory(b.category) ? b.category : "other";
+    totals[category].confirmed += b.amount_minor;
+    confirmedTotal += b.amount_minor;
+  }
   let estimatedTotal = 0;
   for (const i of items) {
-    if (i.settled_by_expense_id !== null && known.has(i.settled_by_expense_id)) continue;
+    if (settled.has(i.id) || booked.has(i.id)) continue;
     const cost = itemCost(i, headcount);
     totals[i.category].estimated += cost;
     estimatedTotal += cost;

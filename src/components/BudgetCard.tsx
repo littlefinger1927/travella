@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import type { Booking } from "@/lib/bookingsApi";
 import {
   BUDGET_CATEGORIES,
   CATEGORY_LABELS,
@@ -44,6 +45,7 @@ type Props = {
   isOrganizer: boolean;
   budget: BudgetData;
   money: MoneyData;
+  bookings: Booking[];
   onChanged: () => Promise<void>;
   /** The trip row itself changed (the budget lives on it). */
   onTripChanged: () => void;
@@ -52,7 +54,7 @@ type Props = {
 const amountHint = (currency: string) =>
   currency === "JPY" ? "Enter the amount as a whole number, like 1500." : "Enter the amount like 12.50 (more than zero).";
 
-export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onChanged, onTripChanged }: Props) {
+export function BudgetCard({ trip, members, me, isOrganizer, budget, money, bookings, onChanged, onTripChanged }: Props) {
   const currency = trip.currency;
   const readOnly = trip.status === "cancelled";
   const { items, myLimit, guidance } = budget;
@@ -64,7 +66,12 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
   const fmt = (minor: number) => formatMoney(minor, currency);
 
   const headcount = headcountOf(selectable(members), trip.group_size);
-  const dash = useMemo(() => computeDashboard({ trip, headcount, items, expenses }), [trip, headcount, items, expenses]);
+  const dash = useMemo(() => computeDashboard({ trip, headcount, items, expenses, bookings }), [trip, headcount, items, expenses, bookings]);
+  // Planned costs that a booking stands in for.
+  const bookedItems = useMemo(
+    () => new Map(bookings.filter((b) => b.status === "booked" && b.amount_minor !== null && b.budget_item_id).map((b) => [b.budget_item_id, b])),
+    [bookings],
+  );
   const text = formatDashboard(dash, currency);
   const bar = barSegments(dash);
   const expenseById = useMemo(() => new Map(expenses.map((e) => [e.id, e])), [expenses]);
@@ -447,6 +454,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
                     }
                     const linked = i.settled_by_expense_id ? expenseById.get(i.settled_by_expense_id) : undefined;
                     const cost = itemCost(i, headcount);
+                    const booking = linked ? undefined : bookedItems.get(i.id);
                     const candidates = expenses.filter((x) => x.category === i.category && !usedExpenseIds.has(x.id));
                     return (
                       <li key={i.id} data-testid="budget-item" className="border-t border-line py-4 first:border-t-0">
@@ -469,13 +477,18 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
                               </span>
                             </p>
                           </div>
-                          <p className={`display tnum shrink-0 text-xl ${linked ? "text-ink-soft line-through" : ""}`}>
-                            <span className="sr-only">{linked ? "Not counted, replaced by an expense: " : "Counts "}</span>
+                          <p className={`display tnum shrink-0 text-xl ${linked || booking ? "text-ink-soft line-through" : ""}`}>
+                            <span className="sr-only">{linked ? "Not counted, replaced by an expense: " : booking ? "Not counted, replaced by a booking: " : "Counts "}</span>
                             {fmt(cost)}
                           </p>
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
                           <span className="chip">{i.source === "planner" ? "Sample estimate from a plan" : i.source === "sample" ? "Sample estimate from Explore" : "Estimate"}</span>
+                          {booking && (
+                            <span className="chip chip-confirmed">
+                              Booked: {booking.title} ({fmt(booking.amount_minor!)})
+                            </span>
+                          )}
                           {linked && (
                             <span className="chip chip-confirmed">
                               Settled by expense: {linked.title} ({fmt(linked.amount_minor)})
