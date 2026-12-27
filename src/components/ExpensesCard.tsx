@@ -380,39 +380,41 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
           )}
         </section>
 
-        <section aria-labelledby="balances-heading">
-          <h3 id="balances-heading" className="display text-xl">
-            Balances
-          </h3>
-          <ul data-testid="balances" className="mt-2 flex flex-col">
-            {members.map((m, i) => {
-              const v = balances.get(m.id) ?? 0;
-              if (m.left_at && v === 0) return null;
-              return (
-                <li
-                  key={m.id}
-                  data-testid="balance"
-                  className="flex items-center justify-between gap-3 border-t border-line py-2.5 first:border-t-0"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Avatar name={m.display_name} index={i} size={28} decorative />
-                    <span className="truncate font-semibold">{m.display_name}</span>
-                  </span>
-                  {v === 0 ? (
-                    <span className="text-ink-soft">is settled up</span>
-                  ) : (
-                    <span className="text-right">
-                      <span className={v > 0 ? "text-ink" : "text-chili"}>{v > 0 ? "is owed" : "owes"}</span>{" "}
-                      <span className={`display tnum text-lg ${v > 0 ? "text-ink" : "text-chili"}`}>
-                        {formatMoney(Math.abs(v), currency)}
-                      </span>
+        {hasMoney && (
+          <section aria-labelledby="balances-heading">
+            <h3 id="balances-heading" className="display text-xl">
+              Balances
+            </h3>
+            <ul data-testid="balances" className="mt-2 flex flex-col">
+              {members.map((m, i) => {
+                const v = balances.get(m.id) ?? 0;
+                if (m.left_at && v === 0) return null;
+                return (
+                  <li
+                    key={m.id}
+                    data-testid="balance"
+                    className="flex items-center justify-between gap-3 border-t border-line py-2.5 first:border-t-0"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Avatar name={m.display_name} index={i} size={28} decorative />
+                      <span className="truncate font-semibold">{m.display_name}</span>
                     </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+                    {v === 0 ? (
+                      <span className="text-ink-soft">is settled up</span>
+                    ) : (
+                      <span className="text-right">
+                        <span className={v > 0 ? "text-ink" : "text-chili"}>{v > 0 ? "is owed" : "owes"}</span>{" "}
+                        <span className={`display tnum text-lg ${v > 0 ? "text-ink" : "text-chili"}`}>
+                          {formatMoney(Math.abs(v), currency)}
+                        </span>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
       </div>
 
       {/* Add an expense ---------------------------------------------------------------------- */}

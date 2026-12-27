@@ -53,6 +53,9 @@ export default function DestinationsPage() {
   const [shown, setShown] = useState<{ result: FinderResult; answers: Answers } | null>(null);
   const set = <K extends keyof Answers>(key: K, value: Answers[K]) => setA({ ...a, [key]: value });
 
+  // What is picked among the folded questions, so closing them does not hide that something is set.
+  const chosen = a.interests.length + a.accessibility.length + (a.month ? 1 : 0) + (a.style === "balanced" ? 0 : 1);
+
   function find() {
     const problems: string[] = [];
     const budgetMinor = parseAmount(a.budget, "USD", MAX_BUDGET_MINOR);
@@ -124,7 +127,7 @@ export default function DestinationsPage() {
               </select>
             </label>
           </div>
-          <div className="flex flex-col gap-5 sm:flex-row lg:flex-col">
+          <div className="grid grid-cols-2 items-end gap-3">
             <label className="lbl min-w-0 flex-1">
               How many people?
               <input value={a.people} onChange={(e) => set("people", e.target.value)} inputMode="numeric" className="field" placeholder="4" autoComplete="off" />
@@ -145,47 +148,54 @@ export default function DestinationsPage() {
               ))}
             </select>
           </label>
-          <label className="lbl">
-            Month (optional)
-            <select value={a.month} onChange={(e) => set("month", e.target.value)} className="field">
-              <option value="">Open, any month</option>
-              {MONTHS.map((m, i) => (
-                <option key={m} value={String(i + 1)}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Group legend="Interests" hint="Pick any that fit, or leave them all off.">
-            {INTEREST_OPTIONS.map(([id, label]) => (
-              <label key={id} className={tick}>
-                <input type="checkbox" checked={a.interests.includes(id)} onChange={() => set("interests", toggle(a.interests, id))} className="size-4 accent-cobalt" />
-                {label}
+          <details className="min-w-0">
+            <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-cobalt-deep">
+              More about what you like{chosen > 0 && <span className="font-normal text-ink-soft"> ({chosen} chosen)</span>}
+            </summary>
+            <div className="mt-2 flex flex-col gap-5">
+              <label className="lbl">
+                Month (optional)
+                <select value={a.month} onChange={(e) => set("month", e.target.value)} className="field">
+                  <option value="">Open, any month</option>
+                  {MONTHS.map((m, i) => (
+                    <option key={m} value={String(i + 1)}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
               </label>
-            ))}
-          </Group>
-          <fieldset className="min-w-0">
-            <legend className="text-[0.925rem] font-semibold">Travel style</legend>
-            <div className="mt-2 flex flex-col gap-2">
-              {STYLE_OPTIONS.map(([id, label, line]) => (
-                <label key={id} className="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] border-line bg-paper p-3.5 has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-soft has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt">
-                  <input type="radio" name="style" checked={a.style === id} onChange={() => set("style", id)} className="mt-1 size-4 accent-cobalt" />
-                  <span>
-                    <span className="block font-semibold">{label}</span>
-                    <span className="block text-sm text-ink-soft">{line}</span>
-                  </span>
-                </label>
-              ))}
+              <Group legend="Interests" hint="Pick any that fit, or leave them all off.">
+                {INTEREST_OPTIONS.map(([id, label]) => (
+                  <label key={id} className={tick}>
+                    <input type="checkbox" checked={a.interests.includes(id)} onChange={() => set("interests", toggle(a.interests, id))} className="size-4 accent-cobalt" />
+                    {label}
+                  </label>
+                ))}
+              </Group>
+              <fieldset className="min-w-0">
+                <legend className="text-[0.925rem] font-semibold">Travel style</legend>
+                <div className="mt-2 flex flex-col gap-2">
+                  {STYLE_OPTIONS.map(([id, label, line]) => (
+                    <label key={id} className="flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] border-line bg-paper p-3.5 has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-soft has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt">
+                      <input type="radio" name="style" checked={a.style === id} onChange={() => set("style", id)} className="mt-1 size-4 accent-cobalt" />
+                      <span>
+                        <span className="block font-semibold">{label}</span>
+                        <span className="block text-sm text-ink-soft">{line}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <Group legend="Access needs (optional)" hint="Used only to filter sample activities here. They are not saved, not put in a link, and not carried to the planner.">
+                {ACCESS_OPTIONS.filter(([id]) => id === "step_free" || id === "limited_walking").map(([id, label]) => (
+                  <label key={id} className={tick}>
+                    <input type="checkbox" checked={a.accessibility.includes(id)} onChange={() => set("accessibility", toggle(a.accessibility, id))} className="size-4 accent-cobalt" />
+                    {label}
+                  </label>
+                ))}
+              </Group>
             </div>
-          </fieldset>
-          <Group legend="Access needs (optional)" hint="Used only to filter sample activities here. They are not saved, not put in a link, and not carried to the planner.">
-            {ACCESS_OPTIONS.filter(([id]) => id === "step_free" || id === "limited_walking").map(([id, label]) => (
-              <label key={id} className={tick}>
-                <input type="checkbox" checked={a.accessibility.includes(id)} onChange={() => set("accessibility", toggle(a.accessibility, id))} className="size-4 accent-cobalt" />
-                {label}
-              </label>
-            ))}
-          </Group>
+          </details>
           {errors.length > 0 && (
             <ul role="alert" className="alert list-disc pl-8">
               {errors.map((m) => (

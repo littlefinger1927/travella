@@ -67,6 +67,8 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
 
   const headcount = headcountOf(selectable(members), trip.group_size);
   const dash = useMemo(() => computeDashboard({ trip, headcount, items, expenses, bookings }), [trip, headcount, items, expenses, bookings]);
+  // With nothing to add up, a column of zeros says nothing.
+  const nothingPlanned = dash.plannedTotal === 0;
   // Planned costs that a booking stands in for.
   const bookedItems = useMemo(
     () => new Map(bookings.filter((b) => b.status === "booked" && b.amount_minor !== null && b.budget_item_id).map((b) => [b.budget_item_id, b])),
@@ -332,6 +334,10 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
       {/* Dashboard --------------------------------------------------------------------------- */}
       <div className="mt-8" data-testid="budget-dashboard">
         <h3 className="display text-xl">Plan versus budget</h3>
+        {nothingPlanned && dash.budgetTotal === null ? (
+          <p className="mt-2 text-ink-soft">Totals appear here once there is a budget or a cost.</p>
+        ) : (
+          <>
         <div
           role="img"
           aria-label={`Confirmed ${text.confirmed}, estimates ${text.estimated}${dash.budgetTotal === null ? "" : over ? `, over budget by ${text.overBudget}` : `, left to spend ${text.remaining}`}`}
@@ -346,6 +352,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
             }}
           />
         </div>
+        {!nothingPlanned && (
         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft">
           <li className="flex items-center gap-2">
             <span aria-hidden className="inline-block size-3 rounded-sm" style={{ background: "var(--ink)" }} />
@@ -362,14 +369,19 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
             </li>
           )}
         </ul>
+        )}
         {over && (
           <p data-testid="budget-over" className="mt-2 font-semibold text-chili">
             <span aria-hidden>▲ </span>Over budget by <span className="display tnum text-lg">{text.overBudget}</span>
           </p>
         )}
         <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
-          <Stat label="Planned" value={text.planned} />
-          <Stat label="Confirmed" value={text.confirmed} />
+          {!nothingPlanned && (
+            <>
+              <Stat label="Planned" value={text.planned} />
+              <Stat label="Confirmed" value={text.confirmed} />
+            </>
+          )}
           {dash.budgetTotal === null ? (
             <Stat label="Remaining" value="No budget set" plain />
           ) : over ? (
@@ -377,19 +389,24 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
           ) : (
             <Stat label="Remaining" value={text.remaining ?? ""} />
           )}
-          <Stat label="Per person" value={text.perPerson} />
-          {text.dailyAverage === null ? (
-            <Stat label="Daily average" value="Lock dates to see this" plain />
-          ) : (
-            <Stat label="Daily average" value={text.dailyAverage} />
+          {!nothingPlanned && (
+            <>
+              <Stat label="Per person" value={text.perPerson} />
+              {text.dailyAverage === null ? (
+                <Stat label="Daily average" value="Lock dates to see this" plain />
+              ) : (
+                <Stat label="Daily average" value={text.dailyAverage} />
+              )}
+            </>
           )}
         </dl>
+          </>
+        )}
       </div>
 
       {/* Categories --------------------------------------------------------------------------- */}
-      <div className="mt-8">
+      <div className="mt-8" hidden={nothingPlanned}>
         <h3 className="display text-xl">By category</h3>
-        {dash.plannedTotal === 0 && <p className="mt-2 text-ink-soft">No costs yet.</p>}
         <ul className="mt-2 flex flex-col">
           {BUDGET_CATEGORIES.filter((c) => dash.categoryTotals[c].planned > 0).map((c) => {
             const t = dash.categoryTotals[c];
