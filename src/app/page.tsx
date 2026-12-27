@@ -42,11 +42,13 @@ export default function Home() {
             <Link href="/plan" className="btn btn-quiet px-7 text-lg" style={{ minHeight: "3.25rem" }}>
               Plan a trip with ideas
             </Link>
-            <Link href="/destinations" className="btn btn-quiet px-7 text-lg" style={{ minHeight: "3.25rem" }}>
-              Find a destination
-            </Link>
             <HomeMyTripsLink />
           </div>
+          <p className="mt-2">
+            <Link href="/destinations" className="inline-flex min-h-11 items-center font-semibold text-cobalt-deep underline underline-offset-4">
+              Find a destination
+            </Link>
+          </p>
         </div>
         <div>
           <div className="aspect-[4/3] overflow-hidden rounded-[1.75rem] bg-cobalt-deep">

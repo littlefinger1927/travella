@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { TRIP_TABS, nextTabForKey, panelDomId, tabDomId, type TripTab } from "@/lib/tripTabs";
 
 type Props = {
@@ -12,20 +12,10 @@ type Props = {
 
 /**
  * Trip sections as a WAI-ARIA tab list: one tab stop, Arrow, Home and End move between tabs.
- * The active tab is bold with an underline bar (not only a color), and scrolls into view inside this strip.
+ * The active tab is bold with an underline bar (not only a color). On a phone the tabs wrap into two rows of three,
+ * so none is hidden off the side.
  */
 export function TripTabs({ tab, onSelect, counts = {} }: Props) {
-  const strip = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const box = strip.current;
-    const el = box?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!box || !el) return;
-    // Scroll only this strip, never the page.
-    const left = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2;
-    box.scrollTo({ left: Math.max(0, left), behavior: "auto" });
-  }, [tab]);
-
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const next = nextTabForKey(tab, e.key);
     if (!next) return;
@@ -35,8 +25,8 @@ export function TripTabs({ tab, onSelect, counts = {} }: Props) {
   }
 
   return (
-    <div ref={strip} className="-mx-5 mb-8 overflow-x-auto border-b-2 border-line px-5 sm:mx-0 sm:px-0" data-testid="trip-tabs">
-      <div role="tablist" aria-label="Trip sections" onKeyDown={onKeyDown} className="flex min-w-max gap-1">
+    <div className="mb-8 border-b-2 border-line" data-testid="trip-tabs">
+      <div role="tablist" aria-label="Trip sections" onKeyDown={onKeyDown} className="grid grid-cols-3 gap-x-1 sm:flex">
         {TRIP_TABS.map((t) => {
           const active = t.id === tab;
           const c = counts[t.id];
@@ -50,7 +40,7 @@ export function TripTabs({ tab, onSelect, counts = {} }: Props) {
               aria-controls={panelDomId(t.id)}
               tabIndex={active ? 0 : -1}
               onClick={() => onSelect(t.id)}
-              className={`relative -mb-0.5 inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-4 px-3 text-base text-ink focus-visible:[outline-offset:-3px] sm:px-4 ${
+              className={`relative -mb-0.5 inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap border-b-4 px-3 text-base text-ink focus-visible:[outline-offset:-3px] sm:px-4 ${
                 active ? "border-ink font-bold" : "border-transparent font-semibold text-ink-soft hover:text-ink"
               }`}
             >

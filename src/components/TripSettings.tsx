@@ -57,10 +57,10 @@ export function TripSettings({ trip, onSaved }: Props) {
   }
 
   return (
-    <section className="panel">
-      <h2 className="display text-xl">Trip settings</h2>
+    <section className={open ? "panel basis-full" : undefined}>
+      {open && <h2 className="display text-xl">Trip settings</h2>}
       {!open ? (
-        <button type="button" onClick={() => setOpen(true)} className="btn btn-quiet mt-3 w-full">
+        <button type="button" onClick={() => setOpen(true)} className="min-h-11 text-sm font-semibold text-ink-soft underline underline-offset-2 hover:text-ink">
           Edit trip
         </button>
       ) : (

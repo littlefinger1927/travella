@@ -48,7 +48,14 @@ function MyTrips({ ready }: { ready: boolean }) {
 
   return (
     <main className="page flex-1 pb-20">
-      <h1 className="display mt-2 text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">My Trips</h1>
+      <div className="mt-2 flex max-w-3xl flex-wrap items-center justify-between gap-4">
+        <h1 className="display text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">My Trips</h1>
+        {!!result?.trips.length && (
+          <Link href="/trips/new" className="btn btn-primary">
+            Start a trip
+          </Link>
+        )}
+      </div>
       <p className="mt-3 max-w-[34rem] text-ink-soft">
         {account ? "The trips in your account." : "The trips you are part of on this browser."}
       </p>

@@ -19,6 +19,8 @@ import { DecisionRoom } from "./DecisionRoom";
 import { BookingLinks } from "./BookingLinks";
 import { TripTabs } from "./TripTabs";
 import { buildRoomItems, groupOpenItems } from "@/lib/decisionRoom";
+import { nextStep } from "@/lib/nextStep";
+import { selectable } from "@/lib/members";
 import { panelDomId, tabDomId, type TripTab } from "@/lib/tripTabs";
 import type { TripMember, TripSummary } from "./types";
 
@@ -151,6 +153,16 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
     </p>
   );
 
+  const next = data
+    ? nextStep({
+        status: trip.status,
+        hasPoll: !!data.poll,
+        isOrganizer,
+        people: selectable(members).length,
+        myFreeDays: data.availability[me.id]?.length ?? 0,
+      })
+    : null;
+
   function panel(id: TripTab, content: ReactNode) {
     const active = tab === id;
     // Until the first load finishes there is nothing to keep: only the open tab shows the loading or error state.
@@ -171,9 +183,19 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
           <div className="flex min-w-0 flex-col gap-8">
             {overviewTop}
             {notice}
+            {next && (
+              <p className="display text-2xl leading-snug" data-testid="next-step">
+                {next}
+                {isOrganizer && !data?.poll && trip.status === "planning" && selectable(members).length < 2 && (
+                  <a href="#invite" className="block py-2.5 font-sans text-base font-semibold text-cobalt-deep underline underline-offset-4">
+                    Go to the invite link
+                  </a>
+                )}
+              </p>
+            )}
             {data ? <DatesCard trip={trip} members={members} me={me} isOrganizer={isOrganizer} data={data} onChanged={reload} onTripChanged={onTripChanged} /> : unavailable}
           </div>
-          <aside aria-label="People and invite" className="order-first flex flex-col gap-5 lg:sticky lg:top-6 lg:order-last">
+          <aside aria-label="People and invite" className="flex flex-col gap-5 lg:sticky lg:top-6">
             {overviewAside}
           </aside>
         </div>,
