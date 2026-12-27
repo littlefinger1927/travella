@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityCard, type TripActions } from "@/components/explore/ActivityCard";
 import { ExploreBanner } from "@/components/explore/ExploreBanner";
 import { ProviderSection } from "@/components/explore/ProviderSection";
@@ -143,6 +143,7 @@ function Explore() {
   const [queryText, setQueryText] = useState(initial.filters.query);
   // Phones only: the filters fold away so that results are the first thing on screen.
   const [showFilters, setShowFilters] = useState(false);
+  const countRef = useRef<HTMLParagraphElement>(null);
 
   function apply(nextFilters: ExploreFilters, nextSort: SortKey = sort) {
     setView({ filters: nextFilters, sort: nextSort });
@@ -162,6 +163,16 @@ function Explore() {
     [filters, savedSet, sort, people],
   );
   const folded = showFilters ? "" : "max-sm:hidden";
+  // What the folded panel is hiding. The search box stays on screen, so it does not count.
+  const hiddenFilters = [
+    filters.destinationId,
+    filters.price !== "any",
+    filters.duration !== "any",
+    filters.categories.length > 0,
+    filters.groupSize,
+    filters.freeOnly,
+    filters.savedOnly,
+  ].filter(Boolean).length;
   const filtersActive = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
   const destination = filters.destinationId ? getDestination(filters.destinationId) : undefined;
 
@@ -273,7 +284,7 @@ function Explore() {
             onClick={() => setShowFilters((v) => !v)}
             className="btn btn-quiet sm:hidden"
           >
-            Filters
+            {hiddenFilters ? `Filters (${hiddenFilters})` : "Filters"}
           </button>
           <label className={`lbl ${folded}`}>
             Destination
@@ -370,9 +381,22 @@ function Explore() {
       </section>
 
       <div className="mt-6 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p role="status" data-testid="result-count" className="tnum font-semibold">
+        <p ref={countRef} tabIndex={-1} role="status" data-testid="result-count" className="tnum font-semibold">
           {results.length} of {ACTIVITIES.length} activities
         </p>
+        {/* With no results, the empty state carries this button instead. */}
+        {filtersActive && results.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              clear();
+              countRef.current?.focus(); // the button goes away with the filters
+            }}
+            className="btn btn-quiet btn-small"
+          >
+            Clear filters
+          </button>
+        )}
         <p className="text-sm text-ink-soft">Saved on this device only. Prices are sample estimates in US dollars.</p>
       </div>
 

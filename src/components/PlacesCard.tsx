@@ -55,6 +55,8 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
   const [removing, setRemoving] = useState<string | null>(null);
   // Decided once, when the card first has data: a friend's idea arriving must not fold away a form being typed in.
   const [adding, setAdding] = useState(() => proposals.length === 0);
+  // Focus follows a button press only, never the first load.
+  const [askedToAdd, setAskedToAdd] = useState(false);
   const open = trip.status === "planning" || trip.status === "locked";
   const names = useMemo(() => new Map(members.map((m) => [m.id, m.display_name])), [members]);
   const indexOf = useMemo(() => new Map(members.map((m, i) => [m.id, i])), [members]);
@@ -107,7 +109,14 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
       </div>
 
       {open && !adding && (
-        <button type="button" onClick={() => setAdding(true)} className="btn btn-primary mt-4">
+        <button
+          type="button"
+          onClick={() => {
+            setAdding(true);
+            setAskedToAdd(true);
+          }}
+          className="btn btn-primary mt-4"
+        >
           Add an idea
         </button>
       )}
@@ -125,7 +134,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
             </label>
             <label className="lbl">
               What is it?
-              <input name="title" maxLength={120} autoComplete="off" className="field" placeholder="Alfama walking tour" />
+              <input name="title" autoFocus={askedToAdd} maxLength={120} autoComplete="off" className="field" placeholder="Alfama walking tour" />
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

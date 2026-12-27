@@ -77,6 +77,8 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
   const [settling, setSettling] = useState<string | null>(null);
   const [formGen, setFormGen] = useState(0);
   const [budgetOpen, setBudgetOpen] = useState(() => trip.budget_minor === null);
+  // Set once the editor has been opened or closed by hand, so that focus follows it.
+  const [budgetMoved, setBudgetMoved] = useState(false);
 
   async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
     setError(null);
@@ -111,6 +113,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
     const ok = await run(() => setTripBudget(trip.id, amountMinor, mode as BudgetMode), "Could not save the budget. Please try again.");
     if (!ok) return;
     setBudgetOpen(amountMinor === null);
+    setBudgetMoved(true);
     onTripChanged();
   }
   async function onClearBudget() {
@@ -246,7 +249,15 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
       )}
 
       {isOrganizer && !readOnly && !budgetOpen && (
-        <button type="button" onClick={() => setBudgetOpen(true)} className="btn btn-quiet btn-small mt-4">
+        <button
+          type="button"
+          autoFocus={budgetMoved}
+          onClick={() => {
+            setBudgetOpen(true);
+            setBudgetMoved(true);
+          }}
+          className="btn btn-quiet btn-small mt-4"
+        >
           Edit budget
         </button>
       )}
@@ -264,6 +275,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
               <span className="relative block">
                 <input
                   name="budgetAmount"
+                  autoFocus={budgetMoved}
                   inputMode="decimal"
                   autoComplete="off"
                   defaultValue={trip.budget_minor === null ? "" : formatAmountInput(trip.budget_minor, currency)}
@@ -290,6 +302,19 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
             {trip.budget_minor !== null && (
               <button type="button" disabled={busy} onClick={() => void onClearBudget()} className="btn btn-quiet">
                 Clear budget
+              </button>
+            )}
+            {trip.budget_minor !== null && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setBudgetOpen(false);
+                }}
+                className="btn btn-ghost"
+              >
+                Cancel
               </button>
             )}
           </div>

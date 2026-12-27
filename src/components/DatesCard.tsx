@@ -166,6 +166,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
           <span>Dates locked: {formatRange(trip.start_date, trip.end_date)}</span>
         </p>
       )}
+      {locked && isOrganizer && <p className="mt-2 text-sm text-ink-soft">To change them, use Edit trip.</p>}
 
       {!poll && open && !locked && (
         isOrganizer ? (
