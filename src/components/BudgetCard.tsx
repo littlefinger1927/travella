@@ -32,10 +32,12 @@ import {
   type BudgetItemRow,
 } from "@/lib/budgetApi";
 import type { MoneyData } from "@/lib/expensesApi";
+import { savingsOptions } from "@/lib/savings";
 import { selectable } from "@/lib/members";
 import { friendlyError } from "@/lib/friendlyError";
 import { formatAmountInput, formatMoney, parseAmount } from "@/lib/money";
 import { Avatar } from "./Avatar";
+import { SavingsSuggestions } from "./SavingsSuggestions";
 import type { TripMember, TripSummary } from "./types";
 
 type Props = {
@@ -403,6 +405,27 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
           </>
         )}
       </div>
+
+      {dash.overBudget > 0 && !readOnly && (
+        <SavingsSuggestions
+          options={savingsOptions({ items, headcount, expenses, bookings })}
+          overBudget={dash.overBudget}
+          currency={currency}
+          nameOf={nameOf}
+          canRemove={(i) => isOrganizer || i.created_by === me.id}
+          busy={busy}
+          onRemove={(ids) =>
+            run(async () => {
+              try {
+                for (const id of ids) await deleteBudgetItem(id);
+              } catch (err) {
+                await onChanged();
+                throw err;
+              }
+            }, "Could not remove everything you picked.")
+          }
+        />
+      )}
 
       {/* Categories --------------------------------------------------------------------------- */}
       <div className="mt-8" hidden={nothingPlanned}>

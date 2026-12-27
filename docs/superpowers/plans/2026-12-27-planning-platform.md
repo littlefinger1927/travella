@@ -69,6 +69,7 @@ journey without waiting on anyone, then by what needs a key.
 - [ ] 3 Price model, flights, hotels
 - [ ] 4 Planner inputs and demo scenarios
 - [ ] 5 Optimizer in trip, tips, assistant, places, weather
+  Done so far: an over-budget trip lists the optional planned costs that could be skipped (`src/lib/savings.ts`). It does not reprice flights, stays or food.
 
 ## Before this reaches the live site
 
