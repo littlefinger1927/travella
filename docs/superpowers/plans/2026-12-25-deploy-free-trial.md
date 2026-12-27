@@ -210,13 +210,13 @@ If `link` reports a different Postgres major version from 17, stop: the migratio
 - [ ] **Step 3: Preview, then apply** (applying needs the owner's yes)
 
 ```bash
-npx supabase db push --dry-run
+npx supabase db push --remote --dry-run
 ```
 
 Expected: 20 migrations, `20261222000000` to `20261225000400`.
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
 - [ ] **Step 4: Check the access rules.** Run in the dashboard's SQL editor, **[Owner]** pasting the results back:
@@ -234,7 +234,7 @@ select 'realtime tables', count(*)::text from pg_publication_tables where pubnam
 order by 1, 2;
 ```
 
-Expected, as on the local database: `anon` lists only `is_trip_member`, `is_trip_organizer`, `trip_preview`; `authenticated count` 51; `realtime tables` 15; no table without row security. Any difference stops the deploy until explained.
+Expected, as on the local database: `anon` lists only `is_trip_member`, `is_trip_organizer`, `trip_preview`; `authenticated count` 51; `realtime tables` 14; no table without row security. Any difference stops the deploy until explained.
 
 - [ ] **Step 5: [Owner] Sign-in settings** under Authentication:
   - Allow new users to sign up: **on**.
