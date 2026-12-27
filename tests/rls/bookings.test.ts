@@ -88,6 +88,24 @@ describe("bookings", () => {
     expect((await org.rpc("add_booking", booking(trip.id, { p_item: cost }))).error).toBeNull();
   });
 
+  it("only the organizer or whoever added a planned cost may have a booking replace it", async () => {
+    const { org, leo, trip } = await setup();
+    const mayas = await item(org, trip.id, "Villa");
+    const leos = await item(leo, trip.id, "Surf lessons");
+    const refusal = "only the organizer or the person who added that planned cost";
+    expect((await leo.rpc("add_booking", booking(trip.id, { p_item: mayas }))).error?.message).toContain(refusal);
+    const own = await ok(leo.rpc("add_booking", booking(trip.id, { p_item: leos })));
+    const fields = (over: Record<string, unknown>) => {
+      const f: Record<string, unknown> = booking(trip.id, over);
+      delete f.p_trip;
+      return { p_booking: own, ...f };
+    };
+    expect((await leo.rpc("update_booking", fields({ p_item: mayas }))).error?.message).toContain(refusal);
+    // A link the organizer set stays through the member's later edits.
+    await ok(org.rpc("update_booking", fields({ p_item: mayas })));
+    expect((await leo.rpc("update_booking", fields({ p_item: mayas, p_notes: "Paid" }))).error).toBeNull();
+  });
+
   it("an amount fixes the currency", async () => {
     const { org, trip } = await setup();
     await ok(org.rpc("add_booking", booking(trip.id)));
