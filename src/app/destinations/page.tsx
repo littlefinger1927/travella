@@ -216,7 +216,7 @@ export default function DestinationsPage() {
                 Results
               </h2>
               <p className="mt-2 text-ink-soft">Answer the questions and your destinations will show here. We have {sampleSize} sample destinations, so the list is short.</p>
-              <EmptySignpost className="mx-auto mt-4 w-full max-w-xs" />
+              <EmptySignpost className="mx-auto mt-4 aspect-[5/4] w-full max-w-xs" />
             </div>
           ) : (
             <div>
