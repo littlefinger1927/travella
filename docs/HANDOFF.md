@@ -1,5 +1,16 @@
 # Travella: handoff report (end of Plan 5, milestone 6)
 
+**Update, 2026-12-26: the site is hosted** at https://travella-self.vercel.app (Vercel Hobby, Supabase project `travella`), for friends to try for free. Where this report says there is no hosted deployment, that is out of date. Email sign-in is off (`NEXT_PUBLIC_EMAIL_SIGN_IN=off`) until there is a domain to send mail from. Plan: `docs/superpowers/plans/2026-12-25-deploy-free-trial.md`.
+
+Confirmed on the live site: pages load; the privacy page shows a contact address; Turnstile is required by Supabase; a guest in a normal browser can start a trip and open it; a second guest can join from the invite link; votes can be added. The owner also reported that expenses, leaving and deleting worked, and the database showed the deleted trips and a deleted guest gone.
+
+**Not yet confirmed on the live site:** the Supabase security advisor.
+
+Two things learned while deploying:
+
+- A hosted project may not grant reads on new tables automatically. Every new table needs an explicit `grant` in its migration; `auto_expose_new_tables` is off in `supabase/config.jsonc` so tests catch a missing one (`20261226000000_grant_trip_reads.sql` fixed `trips` and `members`).
+- The browser inside the Claude desktop app fails Turnstile (error 600010). Test in Safari, Chrome or on a phone. `NEXT_PUBLIC_SITE_URL` must include `https://`, or the build fails.
+
 **Update, 2026-12-25:** optional email-code accounts and trip recovery were added after this report (branch `accounts-recovery`; see `docs/superpowers/specs/2026-12-25-accounts-recovery-design.md`). Where this report says there are no accounts, that is out of date. Trip settings, leaving and deleting trips, account deletion and `/privacy` were added next.
 
 Written for the owner. It describes the repo as it is at the end of M6 (branch `plan-5-m6-integration`, built on `main` at `66f02bd`). Where something was not verified, it says so.
