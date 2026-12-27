@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PlanResults } from "@/components/planner/PlanResults";
+import { DescribeTrip } from "@/components/planner/DescribeTrip";
 import { PlannerForm } from "@/components/planner/PlannerForm";
 import { addDays } from "@/lib/dateOverlap";
 import { friendlyError } from "@/lib/friendlyError";
@@ -149,6 +150,7 @@ function PlanBuilder() {
           />
         ) : (
           <div className="mx-auto max-w-3xl">
+            {step === 0 && <DescribeTrip onFill={(answers) => setForm((f) => ({ ...f, ...answers }))} />}
             <PlannerForm form={form} setForm={setForm} step={step} errors={errors} onBack={() => { setErrors([]); setStep(step - 1); }} onNext={next} onSubmit={show} />
           </div>
         )}

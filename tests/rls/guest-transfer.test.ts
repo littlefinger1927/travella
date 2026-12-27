@@ -232,6 +232,8 @@ describe("guest transfer", () => {
       where c.contype = 'f' and c.confrelid = 'public.members'::regclass
       order by 1`).split("\n");
     expect(found).toEqual([
+      "bookings.created_by",
+      "bookings.responsible_id",
       "budget_items.created_by",
       "budget_items.member_id",
       "date_availability.member_id",
