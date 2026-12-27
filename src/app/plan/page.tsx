@@ -110,7 +110,8 @@ function PlanBuilder() {
 
   return (
     <main className="page flex-1 pb-20">
-      <div className="pt-4 lg:pt-8">
+      {/* The questions sit in one centred column; the three results use the full width. */}
+      <div className={`pt-4 lg:pt-8 ${result ? "" : "mx-auto max-w-3xl"}`}>
         <h1 className="display text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">Plan a trip</h1>
         <p className="mt-4 max-w-[34rem] text-lg text-ink-soft">
           Answer a few questions and get up to three plans with honest cost estimates and a day-by-day itinerary. No account needed.
@@ -147,12 +148,12 @@ function PlanBuilder() {
             }}
           />
         ) : (
-          <div className="max-w-3xl">
+          <div className="mx-auto max-w-3xl">
             <PlannerForm form={form} setForm={setForm} step={step} errors={errors} onBack={() => { setErrors([]); setStep(step - 1); }} onNext={next} onSubmit={show} />
           </div>
         )}
       </div>
-      <p className="mt-12 flex flex-wrap items-center gap-x-6 text-sm">
+      <p className={`mt-12 flex flex-wrap items-center gap-x-6 text-sm ${result ? "" : "mx-auto max-w-3xl"}`}>
         <Link href="/explore" className="inline-flex min-h-11 items-center text-ink-soft underline underline-offset-2 hover:text-ink">
           Explore activities
         </Link>

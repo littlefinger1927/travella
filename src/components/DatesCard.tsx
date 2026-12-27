@@ -284,7 +284,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                           <p className="mt-2 text-sm text-ink-soft">Not free: {f.missing.map(nameOf).join(", ")}</p>
                         )}
                       </div>
-                      {open && (
+                      {open && !locked && (
                         <div className="flex shrink-0 flex-wrap gap-2">
                           <button
                             type="button"
@@ -339,7 +339,7 @@ export function DatesCard({ trip, members, me, isOrganizer, data, onChanged, onT
                 <li key={o.id} className="panel !p-4">
                   <p className="display text-2xl">{range}</p>
                   <VoteSummary votes={votes} members={members} />
-                  {open && (
+                  {open && !locked && (
                     <div className="mt-4 flex flex-wrap items-center gap-2">
                       <VoteButtons
                         subject={range}

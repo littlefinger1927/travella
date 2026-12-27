@@ -111,6 +111,9 @@ function JoinPage() {
         <div className="panel max-w-xl">
           <h1 className="display text-2xl">This invite has expired</h1>
           <p className="mt-2 text-ink-soft">This invite link is not valid any more. Ask the organizer for a new one.</p>
+          <Link href="/trips/new" className="btn btn-quiet mt-5">
+            Start a trip
+          </Link>
         </div>
       </main>
     );

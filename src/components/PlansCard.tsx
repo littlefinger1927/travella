@@ -352,7 +352,12 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
         </div>
       )}
       {visible.length === 0 ? (
-        <p className="mt-4 text-ink-soft">No plans yet. Answer a few questions in the trip builder to get ideas.</p>
+        <div className="mt-4">
+          <p className="text-ink-soft">No plans yet. Answer a few questions in the trip builder to get ideas.</p>
+          <Link href="/plan" className="btn btn-quiet mt-3">
+            Get plan ideas
+          </Link>
+        </div>
       ) : (
         <ul className="mt-2 flex flex-col">
           {visible.map((p) => (

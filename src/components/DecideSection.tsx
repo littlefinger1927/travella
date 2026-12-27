@@ -186,6 +186,11 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
             {next && (
               <p className="display text-2xl leading-snug" data-testid="next-step">
                 {next}
+                {trip.status === "locked" && (
+                  <button type="button" onClick={() => onTabChange("activities")} className="btn btn-primary mt-2 flex font-sans text-base">
+                    Go to Activities
+                  </button>
+                )}
                 {isOrganizer && !data?.poll && trip.status === "planning" && selectable(members).length < 2 && (
                   <a href="#invite" className="block py-2.5 font-sans text-base font-semibold text-cobalt-deep underline underline-offset-4">
                     Go to the invite link
@@ -290,17 +295,20 @@ function BookingsPanel({ proposals, exploreHref, votesHref }: { proposals: Decid
         </h2>
       </div>
       {confirmed.length === 0 ? (
-        <p className="mt-4 max-w-[40rem] text-ink-soft" data-testid="bookings-empty">
-          Nothing is confirmed yet. Once the organizer confirms an activity in{" "}
-          <Link href={votesHref} className="font-semibold text-cobalt-deep underline underline-offset-2">
-            Votes
-          </Link>
-          , it shows up here. You can{" "}
-          <Link href={exploreHref} className="font-semibold text-cobalt-deep underline underline-offset-2">
-            find activities
-          </Link>{" "}
-          to suggest. Booking links appear here when a booking partner is connected.
-        </p>
+        <div className="mt-4 max-w-[40rem]" data-testid="bookings-empty">
+          <p className="text-ink-soft">
+            Nothing is confirmed yet. Once the organizer confirms an activity, it shows up here. Booking links appear when a booking
+            partner is connected.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link href={votesHref} className="btn btn-primary">
+              Go to Votes
+            </Link>
+            <Link href={exploreHref} className="btn btn-quiet">
+              Find activities
+            </Link>
+          </div>
+        </div>
       ) : (
         <>
           <h3 className="display mt-4 text-lg">Confirmed activities</h3>

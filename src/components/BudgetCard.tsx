@@ -76,6 +76,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
   const [removing, setRemoving] = useState<string | null>(null);
   const [settling, setSettling] = useState<string | null>(null);
   const [formGen, setFormGen] = useState(0);
+  const [budgetOpen, setBudgetOpen] = useState(() => trip.budget_minor === null);
 
   async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
     setError(null);
@@ -108,11 +109,15 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
     const amountMinor = raw === "" ? null : isZero ? 0 : parseAmount(raw, currency, MAX_BUDGET_MINOR);
     if (raw !== "" && amountMinor === null) return void fail(amountHint(currency));
     const ok = await run(() => setTripBudget(trip.id, amountMinor, mode as BudgetMode), "Could not save the budget. Please try again.");
-    if (ok) onTripChanged();
+    if (!ok) return;
+    setBudgetOpen(amountMinor === null);
+    onTripChanged();
   }
   async function onClearBudget() {
     const ok = await run(() => setTripBudget(trip.id, null, trip.budget_mode), "Could not clear the budget. Please try again.");
-    if (ok) onTripChanged();
+    if (!ok) return;
+    setBudgetOpen(true);
+    onTripChanged();
   }
 
   // Planned costs ---------------------------------------------------------------------------------
@@ -240,7 +245,12 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
         </p>
       )}
 
-      {isOrganizer && !readOnly && (
+      {isOrganizer && !readOnly && !budgetOpen && (
+        <button type="button" onClick={() => setBudgetOpen(true)} className="btn btn-quiet btn-small mt-4">
+          Edit budget
+        </button>
+      )}
+      {isOrganizer && !readOnly && budgetOpen && (
         <form
           key={`${trip.budget_minor}-${trip.budget_mode}`}
           aria-label="Set budget"
@@ -347,8 +357,9 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, onCh
       {/* Categories --------------------------------------------------------------------------- */}
       <div className="mt-8">
         <h3 className="display text-xl">By category</h3>
+        {dash.plannedTotal === 0 && <p className="mt-2 text-ink-soft">No costs yet.</p>}
         <ul className="mt-2 flex flex-col">
-          {BUDGET_CATEGORIES.map((c) => {
+          {BUDGET_CATEGORIES.filter((c) => dash.categoryTotals[c].planned > 0).map((c) => {
             const t = dash.categoryTotals[c];
             const share = dash.plannedTotal === 0 ? 0 : Math.round((t.planned * 100) / dash.plannedTotal);
             return (

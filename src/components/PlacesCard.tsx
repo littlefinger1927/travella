@@ -53,6 +53,8 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
   const [busy, setBusy] = useState(false);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [removing, setRemoving] = useState<string | null>(null);
+  // Decided once, when the card first has data: a friend's idea arriving must not fold away a form being typed in.
+  const [adding, setAdding] = useState(() => proposals.length === 0);
   const open = trip.status === "planning" || trip.status === "locked";
   const names = useMemo(() => new Map(members.map((m) => [m.id, m.display_name])), [members]);
   const indexOf = useMemo(() => new Map(members.map((m, i) => [m.id, i])), [members]);
@@ -104,7 +106,13 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
         )}
       </div>
 
-      {open && (
+      {open && !adding && (
+        <button type="button" onClick={() => setAdding(true)} className="btn btn-primary mt-4">
+          Add an idea
+        </button>
+      )}
+
+      {open && adding && (
         <form onSubmit={onPropose} noValidate className="panel mt-4 flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-[9rem_1fr]">
             <label className="lbl">
