@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Group, INTEREST_OPTIONS, STYLE_OPTIONS, ACCESS_OPTIONS, tick, toggle } from "@/components/planner/PlannerForm";
 import { formatMoney, parseAmount } from "@/lib/money";
+import { EmptySignpost } from "@/components/figures/EmptySignpost";
 import {
   FIT_BLURB,
   FIT_ORDER,
@@ -215,6 +216,7 @@ export default function DestinationsPage() {
                 Results
               </h2>
               <p className="mt-2 text-ink-soft">Answer the questions and your destinations will show here. We have {sampleSize} sample destinations, so the list is short.</p>
+              <EmptySignpost className="mx-auto mt-4 aspect-[5/4] w-full max-w-xs" />
             </div>
           ) : (
             <div>
