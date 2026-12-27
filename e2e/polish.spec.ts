@@ -128,3 +128,29 @@ test("on a phone, Explore says how many filters are on and can clear them", asyn
   await expect(page.getByTestId("result-count")).toContainText("48 of 48");
   await expect(page.getByTestId("result-count")).toBeFocused();
 });
+
+test("the destination form keeps optional questions folded away", async ({ page }) => {
+  await page.goto("/destinations");
+  const form = page.getByRole("form", { name: "Destination finder" });
+  await expect(form.getByLabel("Departure region")).toBeVisible();
+  await expect(form.getByLabel("Month (optional)")).toBeHidden();
+  await form.getByText("More about what you like").click();
+  await form.getByLabel("Food", { exact: true }).check();
+  await form.getByText("More about what you like").click();
+  await expect(form.getByText("More about what you like")).toContainText("1 chosen");
+});
+
+test("a new trip shows no rows of zeros", async ({ browser }) => {
+  const { ctx, page } = await createTripAs(browser, "Quiet trip", "Maya");
+  await openTab(page, "Budget");
+  const main = page.getByRole("main");
+  const budget = page.getByRole("region", { name: "Budget", exact: true });
+  await expect(budget.getByTestId("budget-dashboard")).toContainText("Totals appear here");
+  await expect(main.getByText("$0.00")).toHaveCount(0);
+  await expect(main.getByText("is settled up")).toHaveCount(0);
+  await budget.getByLabel("Budget amount").fill("2000");
+  await budget.getByRole("button", { name: "Save budget" }).click();
+  await expect(budget.getByTestId("budget-dashboard")).toContainText(/Remaining\s*\$2,000\.00/);
+  await expect(main.getByText("$0.00")).toHaveCount(0);
+  await ctx.close();
+});

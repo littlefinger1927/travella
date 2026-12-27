@@ -37,6 +37,7 @@ test("the finder lists the sample destinations and opens the planner prefilled w
   await form.getByLabel("How many people?").fill("4");
   await form.getByLabel("Nights", { exact: true }).fill("4");
   await form.getByLabel("Departure region").selectOption({ label: "North America" });
+  await form.getByText("More about what you like").click();
   await form.getByLabel("Month (optional)").selectOption({ label: "July" });
   await form.getByLabel("Food", { exact: true }).check();
   await form.getByLabel("Culture", { exact: true }).check();
