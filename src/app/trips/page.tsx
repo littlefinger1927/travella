@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { EmptySuitcase } from "@/components/figures/EmptySuitcase";
 import { loadMyTrips, type MyTripsResult } from "@/lib/myTripsApi";
 import { MY_TRIPS_LIMIT, STATUS_TEXT, tripDatesText } from "@/lib/myTrips";
 import { claimPendingTransfer } from "@/lib/account";
@@ -81,6 +82,7 @@ function MyTrips({ ready }: { ready: boolean }) {
         </p>
       ) : result.trips.length === 0 ? (
         <div className="panel mt-8 max-w-xl" data-testid="my-trips-empty">
+          <EmptySuitcase className="mx-auto mb-2 w-full max-w-xs" />
           <h2 className="display text-2xl">No trips yet</h2>
           <p className="mt-2 text-ink-soft">
             Trips you start or join show up here.{!account && " They are saved in this browser only."}

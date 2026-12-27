@@ -24,3 +24,14 @@ test("My Trips with a trip in it has a button to start another", async ({ browse
   await expect(page.getByRole("main").getByRole("link", { name: "Start a trip" })).toBeVisible();
   await ctx.close();
 });
+
+test("the empty My Trips box shows a suitcase that answers the pointer", async ({ page }) => {
+  await page.goto("/trips");
+  const figure = page.getByTestId("my-trips-empty").locator('[data-hairline="suitcase"]');
+  await expect(figure.locator("svg path").first()).toBeAttached();
+  const lid = figure.locator("svg path.sil").first();
+  const before = await lid.getAttribute("d");
+  const box = (await figure.boundingBox())!;
+  await page.mouse.move(box.x + (box.width * 235) / 400, box.y + (box.height * 90) / 320);
+  await expect.poll(() => lid.getAttribute("d")).not.toBe(before);
+});
