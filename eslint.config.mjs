@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copied from @lucasmarkes/hairline; kept as published.
+    "src/components/figures/kernel.js",
   ]),
 ]);
 
