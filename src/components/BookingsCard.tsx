@@ -152,7 +152,7 @@ export function BookingsCard({ trip, members, me, isOrganizer, bookings, items, 
             <select name="item" defaultValue={booking?.budget_item_id ?? ""} className="field">
               <option value="">None</option>
               {items
-                .filter((i) => !takenItems.has(i.id))
+                .filter((i) => !takenItems.has(i.id) && (isOrganizer || i.created_by === me.id || i.id === booking?.budget_item_id))
                 .map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.title}
