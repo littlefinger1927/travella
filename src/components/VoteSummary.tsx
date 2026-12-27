@@ -15,19 +15,19 @@ export function VoteSummary({ votes, members }: { votes: VoteLike[]; members: Tr
   const indexOf = new Map(members.map((m, i) => [m.id, i]));
   const nameOf = new Map(members.map((m) => [m.id, m.display_name]));
 
+  if (total === 0) return <p className="mt-3 text-sm text-ink-soft">No votes yet</p>;
+
   return (
     <div className="mt-3">
       <div aria-hidden className="flex h-2.5 overflow-hidden rounded-full bg-mist">
-        {total > 0 &&
-          ORDER.map((k) =>
-            t[k] > 0 ? <span key={k} style={{ width: `${(t[k] / total) * 100}%`, background: BAR[k] }} /> : null,
-          )}
+        {ORDER.map((k) =>
+          t[k] > 0 ? <span key={k} style={{ width: `${(t[k] / total) * 100}%`, background: BAR[k] }} /> : null,
+        )}
       </div>
       <p className="tnum mt-1.5 text-sm font-semibold text-ink-soft">
         {tallyLine(t)}
       </p>
-      {total > 0 && (
-        <div className="mt-2 flex flex-col gap-1.5">
+      <div className="mt-2 flex flex-col gap-1.5">
           {ORDER.map((k) => {
             const who = votes.filter((v) => v.vote === k);
             if (who.length === 0) return null;
@@ -47,8 +47,7 @@ export function VoteSummary({ votes, members }: { votes: VoteLike[]; members: Tr
               </div>
             );
           })}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

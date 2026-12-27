@@ -141,6 +141,8 @@ function Explore() {
 
   // Filters ------------------------------------------------------------------------------------------
   const [queryText, setQueryText] = useState(initial.filters.query);
+  // Phones only: the filters fold away so that results are the first thing on screen.
+  const [showFilters, setShowFilters] = useState(false);
 
   function apply(nextFilters: ExploreFilters, nextSort: SortKey = sort) {
     setView({ filters: nextFilters, sort: nextSort });
@@ -159,6 +161,7 @@ function Explore() {
     () => sortActivities(filterActivities(ACTIVITIES, filters, savedSet), sort, people),
     [filters, savedSet, sort, people],
   );
+  const folded = showFilters ? "" : "max-sm:hidden";
   const filtersActive = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
   const destination = filters.destinationId ? getDestination(filters.destinationId) : undefined;
 
@@ -264,7 +267,15 @@ function Explore() {
               className="field"
             />
           </label>
-          <label className="lbl">
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((v) => !v)}
+            className="btn btn-quiet sm:hidden"
+          >
+            Filters
+          </button>
+          <label className={`lbl ${folded}`}>
             Destination
             <select value={filters.destinationId ?? ""} onChange={(e) => change({ destinationId: e.target.value || null })} className="field">
               <option value="">All destinations</option>
@@ -275,7 +286,7 @@ function Explore() {
               ))}
             </select>
           </label>
-          <label className="lbl">
+          <label className={`lbl ${folded}`}>
             Price
             <select value={filters.price} onChange={(e) => change({ price: e.target.value as PriceFilter })} className="field">
               <option value="any">Any price</option>
@@ -285,7 +296,7 @@ function Explore() {
               <option value="over75">Over $75 per person</option>
             </select>
           </label>
-          <label className="lbl">
+          <label className={`lbl ${folded}`}>
             Duration
             <select value={filters.duration} onChange={(e) => change({ duration: e.target.value as DurationFilter })} className="field">
               <option value="any">Any length</option>
@@ -296,7 +307,7 @@ function Explore() {
           </label>
         </div>
 
-        <fieldset className="min-w-0">
+        <fieldset className={`min-w-0 ${folded}`}>
           <legend className="lbl mb-2">Type of activity</legend>
           <div className="flex flex-wrap gap-2">
             {INTERESTS.map((c: Interest) => {
@@ -321,7 +332,7 @@ function Explore() {
           </div>
         </fieldset>
 
-        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[9rem_auto_auto_1fr_14rem]">
+        <div className={`grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[9rem_auto_auto_1fr_14rem] ${folded}`}>
           <label className="lbl">
             Group size
             <input

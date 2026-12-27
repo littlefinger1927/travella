@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs } from "./helpers";
+import { createTripAs, lockMay3to4, openTab } from "./helpers";
 
 test("on a phone, a new trip shows every tab and the next step, with dates above the member list", async ({ browser }) => {
   const { ctx, page } = await createTripAs(browser, "Polish trip", "Maya");
@@ -34,4 +34,50 @@ test("the empty My Trips box shows a suitcase that answers the pointer", async (
   const box = (await figure.boundingBox())!;
   await page.mouse.move(box.x + (box.width * 235) / 400, box.y + (box.height * 90) / 320);
   await expect.poll(() => lid.getAttribute("d")).not.toBe(before);
+});
+
+test("trip screens lead with content and drop finished controls", async ({ browser }) => {
+  const { ctx, page } = await createTripAs(browser, "Content trip", "Maya");
+  await lockMay3to4(page);
+  await expect(page.getByRole("button", { name: /^Lock dates/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Go to Activities" }).click();
+  await expect(page.getByRole("tab", { name: /^Activities/ })).toHaveAttribute("aria-selected", "true");
+
+  await page.getByLabel("What is it?").fill("Alfama walking tour");
+  await page.getByRole("button", { name: "Propose" }).click();
+  await expect(page.getByTestId("proposal")).toContainText("No votes yet");
+  await page.reload();
+  await openTab(page, "Activities");
+  await expect(page.getByTestId("proposal")).toBeVisible();
+  await expect(page.getByLabel("What is it?")).toBeHidden();
+  await page.getByRole("button", { name: "Add an idea" }).click();
+  await expect(page.getByLabel("What is it?")).toBeVisible();
+
+  await openTab(page, "Budget");
+  const budget = page.getByRole("region", { name: "Budget", exact: true });
+  await budget.getByLabel("Budget amount").fill("2000");
+  await budget.getByRole("button", { name: "Save budget" }).click();
+  await expect(budget.getByLabel("Budget amount")).toBeHidden();
+  await expect(budget.getByTestId("budget-category-flights")).toHaveCount(0);
+  await budget.getByRole("button", { name: "Edit budget" }).click();
+  await expect(budget.getByLabel("Budget amount")).toHaveValue("2000.00");
+
+  await openTab(page, "Bookings");
+  await expect(page.getByTestId("bookings-empty").getByRole("link", { name: "Find activities" })).toHaveClass(/btn/);
+  await ctx.close();
+});
+
+test("on a phone, Explore shows results first and keeps filters behind a button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/explore");
+  await expect(page.locator("label", { hasText: /^Price/ })).toBeHidden();
+  const first = (await page.getByTestId("activity-card").first().boundingBox())!;
+  expect(first.y).toBeLessThan(844);
+  await page.getByRole("button", { name: "Filters" }).click();
+  await expect(page.locator("label", { hasText: /^Price/ })).toBeVisible();
+});
+
+test("an expired invite offers a way onward", async ({ page }) => {
+  await page.goto("/join/not-a-real-code");
+  await expect(page.getByRole("main").getByRole("link", { name: "Start a trip" })).toBeVisible();
 });

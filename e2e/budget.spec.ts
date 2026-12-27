@@ -48,7 +48,8 @@ test("a group plans a budget, keeps limits private, settles an estimate without 
   await expect(orgDash).toContainText(/Daily average\s*Lock dates to see this/);
   await expect(orgBudget.getByTestId("budget-category-flights")).toContainText("$1,200.00");
   await expect(orgBudget.getByTestId("budget-category-accommodation")).toContainText("$400.00");
-  await expect(orgBudget.getByTestId("budget-category-reserve")).toContainText("$0.00");
+  // Categories with nothing in them are left out.
+  await expect(orgBudget.getByTestId("budget-category-reserve")).toHaveCount(0);
 
   // Leo sees it live, but cannot change Maya's items.
   await expect(friendBudget.getByTestId("budget-item")).toHaveCount(2);
@@ -151,7 +152,8 @@ test("a per-person budget follows the size of the group, and bad input is explai
   await expect(budget.getByRole("alert")).toContainText("Enter the amount");
   await expect(budget.getByTestId("budget-item")).toHaveCount(0);
 
-  // Clearing the budget.
+  // Clearing the budget. A saved budget folds its editor away.
+  await budget.getByRole("button", { name: "Edit budget" }).click();
   await budget.getByRole("button", { name: "Clear budget" }).click();
   await expect(budget.getByTestId("budget-summary")).toContainText("No budget yet");
 
