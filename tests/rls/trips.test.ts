@@ -158,9 +158,9 @@ describe("trips and members row-level security", () => {
     await createTrip(org);
     const v = visitor();
     const t = await v.from("trips").select();
-    expect(t.data).toEqual([]);
+    expect(t.error?.code).toBe("42501");
     const m = await v.from("members").select();
-    expect(m.data).toEqual([]);
+    expect(m.error?.code).toBe("42501");
   });
 
   it("denies a visitor the trip functions with a permission error", async () => {
