@@ -217,7 +217,7 @@ function TripHome() {
         </ul>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="invite">
         <h2 className="display text-xl">Invite friends</h2>
         <p className="mt-1 text-sm text-ink-soft">Anyone with this link can join with just a name.</p>
         <input
@@ -231,7 +231,7 @@ function TripHome() {
         <button type="button" onClick={() => shareInvite(inviteUrl, trip.name)} className="btn btn-primary mt-3 w-full">
           Share invite
         </button>
-        <p role="status" className="mt-2 min-h-5 text-sm font-semibold text-ink-soft">
+        <p role="status" className="mt-2 text-sm font-semibold text-ink-soft empty:mt-0">
           {shareNote}
         </p>
         {isOrganizer && !confirmingReset && (
@@ -263,9 +263,10 @@ function TripHome() {
         )}
       </section>
 
-      {isOrganizer && <TripSettings trip={trip} onSaved={refreshTrip} />}
-
-      {me && <TripExit trip={trip} members={members} meId={me.id} isOrganizer={isOrganizer} />}
+      <div className="flex flex-wrap gap-x-6">
+        {isOrganizer && <TripSettings trip={trip} onSaved={refreshTrip} />}
+        {me && <TripExit trip={trip} members={members} meId={me.id} isOrganizer={isOrganizer} />}
+      </div>
     </>
   );
 

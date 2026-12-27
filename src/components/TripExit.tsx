@@ -64,10 +64,10 @@ export function TripExit({ trip, members, meId, isOrganizer }: Props) {
 
   const label = isOrganizer ? "Delete trip" : "Leave trip";
   return (
-    <section className="panel">
-      <h2 className="display text-xl">{label}</h2>
+    <section className={open ? "panel basis-full" : undefined}>
+      {open && <h2 className="display text-xl">{label}</h2>}
       {!open ? (
-        <button type="button" onClick={() => void start()} className="btn btn-quiet mt-3 w-full">
+        <button type="button" onClick={() => void start()} className="min-h-11 text-sm font-semibold text-ink-soft underline underline-offset-2 hover:text-ink">
           {label}
         </button>
       ) : (

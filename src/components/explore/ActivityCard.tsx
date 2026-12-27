@@ -81,13 +81,13 @@ export function ActivityCard({ activity: a, destinationName, people, saved, onTo
       <h3 id={titleId} className="display mt-2.5 text-xl leading-snug">
         {a.title}
       </h3>
-      <p className="mt-2 flex items-baseline gap-2">
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
         <span className="tnum display text-2xl" data-testid="activity-price">
           {priceLabel(a)}
         </span>
+        <span className="text-xs text-ink-soft">{SAMPLE_NOTE}</span>
       </p>
       {each !== null && <p className="tnum text-sm text-ink-soft">About {dollars(each)} each for {people} people</p>}
-      <p className="mt-0.5 text-sm text-ink-soft">{SAMPLE_NOTE}</p>
       <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ink-soft" aria-label="Details">
         <li>{durationLabel(a.durationMinutes)}</li>
         {range && <li>{range}</li>}
