@@ -6,8 +6,8 @@ import { CATEGORIES, type ItineraryItem, type TripPlan } from "@/lib/planner";
 const usd = (minor: number) => formatMoney(minor, "USD");
 
 /** The label that goes on every plan and every price. */
-export function SampleNote({ className = "" }: { className?: string }) {
-  return <p className={`text-sm text-ink-soft ${className}`}>Sample estimate, not a quote.</p>;
+export function SampleNote({ className = "", ai = false }: { className?: string; ai?: boolean }) {
+  return <p className={`text-sm text-ink-soft ${className}`}>{ai ? "AI estimate, not checked." : "Sample estimate, not a quote."}</p>;
 }
 
 /** Words plus a symbol, never colour alone. */
@@ -56,8 +56,9 @@ export function PlanAssumptions({ plan }: { plan: Pick<TripPlan, "assumptions"> 
 }
 
 function priceText(i: ItineraryItem): string {
-  if (i.priceMinor === 0) return "Free (sample)";
-  return `${usd(i.priceMinor)} ${i.pricingUnit === "per_person" ? "per person" : "per group"} (sample)`;
+  const label = i.confidence === "ai" ? "AI estimate" : "sample";
+  if (i.priceMinor === 0) return `Free (${label})`;
+  return `${usd(i.priceMinor)} ${i.pricingUnit === "per_person" ? "per person" : "per group"} (${label})`;
 }
 
 /**

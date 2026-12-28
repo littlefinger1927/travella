@@ -74,6 +74,8 @@ export function DayControls({ trip, day, dayItems, allItems, plans, isOrganizer,
 
   // Days made by hand, or with only confirmed planner items, look exactly as before.
   if (adjustable.length === 0) return null;
+  // These controls swap in sample activities, which an AI trip to somewhere else does not have.
+  if (plan?.priceConfidence === "ai") return null;
 
   const closed = trip.status === "completed" || trip.status === "cancelled";
   const reason = !isOrganizer

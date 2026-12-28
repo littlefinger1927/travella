@@ -16,7 +16,7 @@ const isInt = (x: unknown, lo: number, hi: number): x is number => typeof x === 
 const isStr = (x: unknown, lo: number, hi: number): x is string => typeof x === "string" && x.length >= lo && x.length <= hi;
 const MAX = 1_000_000_000_000;
 
-function parseItem(raw: unknown): ItineraryItem | null {
+function parseItem(raw: unknown, confidence: TripPlan["priceConfidence"]): ItineraryItem | null {
   if (!isObj(raw)) return null;
   const { dayIndex, day, startTime, title, note, kind, pricingUnit, priceMinor, activityId } = raw;
   if (!isInt(dayIndex, 1, 61) || !isStr(title, 1, 120)) return null;
@@ -38,7 +38,7 @@ function parseItem(raw: unknown): ItineraryItem | null {
     pricingUnit: pricingUnit as PricingUnit,
     activityId: typeof activityId === "string" ? activityId : null,
     kind: kind as ItineraryKind,
-    confidence: "sample",
+    confidence,
   };
 }
 
@@ -57,7 +57,8 @@ export function parsePlan(raw: unknown, id = ""): TripPlan | null {
     if (raw.variant !== null && (typeof raw.variant !== "string" || !VARIANTS.includes(raw.variant))) return null;
     if (!isInt(raw.nights, 1, 60) || !isInt(raw.people, 1, 200)) return null;
     if (raw.startDate !== null && !isValidDay(raw.startDate)) return null;
-    if (raw.currency !== "USD" || raw.priceConfidence !== "sample") return null;
+    if (raw.currency !== "USD" || (raw.priceConfidence !== "sample" && raw.priceConfidence !== "ai")) return null;
+    const confidence = raw.priceConfidence;
     for (const k of ["totalMinor", "perPersonMinor", "budgetMinor", "budgetTotalMinor", "overBudgetMinor", "budgetUsedPercent"] as const) {
       if (!isInt(raw[k], 0, MAX)) return null;
     }
@@ -73,7 +74,7 @@ export function parsePlan(raw: unknown, id = ""): TripPlan | null {
     if (!Array.isArray(raw.itinerary) || raw.itinerary.length > 400) return null;
     const itinerary: ItineraryItem[] = [];
     for (const r of raw.itinerary) {
-      const item = parseItem(r);
+      const item = parseItem(r, confidence);
       if (!item) return null;
       itinerary.push(item);
     }
@@ -103,7 +104,7 @@ export function parsePlan(raw: unknown, id = ""): TripPlan | null {
       budgetUsedPercent: raw.budgetUsedPercent as number,
       itinerary,
       assumptions,
-      priceConfidence: "sample",
+      priceConfidence: confidence,
       notes,
     };
   } catch {

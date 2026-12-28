@@ -523,7 +523,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
                           </p>
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                          <span className="chip">{i.source === "planner" ? "Sample estimate from a plan" : i.source === "sample" ? "Sample estimate from Explore" : "Estimate"}</span>
+                          <span className="chip">{i.source === "ai_estimate" ? "AI estimate from a plan" : i.source === "planner" ? "Sample estimate from a plan" : i.source === "sample" ? "Sample estimate from Explore" : "Estimate"}</span>
                           {booking && (
                             <span className="chip chip-confirmed">
                               Booked: {booking.title} ({fmt(booking.amount_minor!)})
