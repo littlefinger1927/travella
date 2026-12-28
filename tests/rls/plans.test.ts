@@ -726,3 +726,27 @@ describe.skipIf(!dockerAvailable)("realtime guard parity", () => {
     expect(psql(`select has_function_privilege('anon', 'public.apply_plan_proposal(uuid, bigint, text)', 'execute'), has_function_privilege('authenticated', 'public.apply_plan_proposal(uuid, bigint, text)', 'execute');`)).toBe("f|t");
   });
 });
+
+describe("AI estimate plans", () => {
+  const aiPlan = (): TripPlan => ({ ...clone(plansFor()[1]), priceConfidence: "ai", destinationId: "ai-porto", destination: "Porto, Portugal" });
+
+  it("keeps the label when saved, and writes AI titles, source and note when applied", async () => {
+    const c = await setup({ lock: true });
+    const id = await saveOne(c, c.org, aiPlan());
+    const stored = (await c.org.from("plan_proposals").select("payload").eq("id", id).single()).data!.payload;
+    expect(stored.priceConfidence).toBe("ai");
+    expect((await c.org.rpc("apply_plan_proposal", { p_proposal: id })).error).toBeNull();
+    const budget = (await c.org.from("budget_items").select("title, source").eq("trip_id", c.tripId)).data!;
+    expect(budget.length).toBeGreaterThan(0);
+    expect(budget.every((b) => b.source === "ai_estimate" && b.title.startsWith("AI estimate: "))).toBe(true);
+    const items = (await c.org.from("itinerary_items").select("note").eq("trip_id", c.tripId)).data!;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.note.endsWith("(AI estimate, not checked)"))).toBe(true);
+  });
+
+  it("still refuses any other label", async () => {
+    const c = await setup();
+    expect((await save(c.org, c.tripId, [{ ...aiPlan(), priceConfidence: "verified" }])).error?.message).toMatch(/must be labelled/);
+    expect((await save(c.org, c.tripId, [{ ...aiPlan(), priceConfidence: null }])).error?.message).toMatch(/must be labelled/);
+  });
+});
