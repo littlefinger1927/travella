@@ -66,6 +66,16 @@ describe("parseIdeas", () => {
   });
 });
 
+describe("long text", () => {
+  const why = (text: string) => parseIdeas({ ideas: [{ ...idea, why: text }, { ...idea, name: "A" }, { ...idea, name: "B" }] })![0].why;
+
+  it("is cut after a whole sentence or word, never mid-word", () => {
+    expect(why(`${"Good food. ".repeat(50)}`)).toMatch(/food\.$/);
+    expect(why("delicious ".repeat(60))).toMatch(/delicious\.\.\.$/);
+    expect(why("delicious ".repeat(60)).length).toBeLessThanOrEqual(400);
+  });
+});
+
 describe("buildAiPlan", () => {
   const plan = buildAiPlan(input, idea, parseDraft(raw(), input)!);
 

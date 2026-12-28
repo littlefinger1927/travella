@@ -22,7 +22,7 @@ const wrap = (value: unknown) => `<trip>\n${JSON.stringify(value)}\n</trip>`;
 export async function suggestIdeas(brief: Brief, options: Options): Promise<Idea[] | null> {
   const prompt =
     `${DATA} Suggest exactly three different real places anywhere in the world that suit this group, their budget, interests and month. ` +
-    "If preferredDestination is set, make it the first. For each give the city or region, the country, and one or two plain sentences on why it suits them. Do not mention prices.\n" +
+    "If preferredDestination is set, make it the first. For each give the city or region, the country, and one or two short plain sentences, under 35 words in all, on why it suits them. Do not mention prices.\n" +
     wrap(brief);
   return parseIdeas(await askGemini(prompt, object({ ideas: list(object({ name: text, country: text, why: text })) }), { timeoutMs: 20_000, ...options }));
 }

@@ -48,8 +48,17 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object
 /** Plain text of a sensible length with no web addresses, or null when nothing is left. */
 function clean(x: unknown, max: number): string | null {
   if (typeof x !== "string") return null;
-  const text = x.replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/\s+/g, " ").trim().slice(0, max).trim();
-  return text || null;
+  const text = x.replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/\s+/g, " ").trim();
+  return shorten(text, max) || null;
+}
+
+/** Too long is cut after the last whole sentence that fits, or else the last whole word. */
+function shorten(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const sentence = head.search(/[.!?](?=[^.!?]*$)/);
+  if (sentence > 0) return head.slice(0, sentence + 1);
+  return `${head.slice(0, max - 3).replace(/\s+\S*$/, "")}...`;
 }
 
 const dollars = (x: unknown, max: number): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= max;
@@ -63,7 +72,7 @@ export function parseIdea(x: unknown): Idea | null {
   if (!isObj(x)) return null;
   const name = clean(x.name, 40);
   const country = clean(x.country, 35);
-  const why = clean(x.why, 240);
+  const why = clean(x.why, 400);
   return name && country && why ? { name, country, why } : null;
 }
 
