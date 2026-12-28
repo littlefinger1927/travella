@@ -56,7 +56,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
   const dismissedCount = plans.proposals.length - visible.length;
   // Only readable plans that are still proposed can be compared (applied and unreadable ones cannot).
   const comparable = new Map<string, TripPlan>();
-  for (const p of visible) if (p.plan && p.status === "proposed") comparable.set(p.id, p.plan);
+  for (const p of visible) if (p.plan && p.plan.priceConfidence === "sample" && p.status === "proposed") comparable.set(p.id, p.plan);
   const picked = compare.selected.map((id) => comparable.get(id)).filter((x): x is TripPlan => !!x);
   const compareVotes: CompareVotes = {};
   for (const id of comparable.keys()) {
@@ -160,7 +160,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
         <p className="font-semibold">This will add:</p>
         <ul className="mt-1 list-disc pl-5">
           <li>
-            {estimates} budget estimates, labelled as sample estimates ({usd(plan.totalMinor)} in total)
+            {estimates} budget estimates, labelled as {plan.priceConfidence === "ai" ? "AI" : "sample"} estimates ({usd(plan.totalMinor)} in total)
           </li>
           <li>
             {locked
@@ -239,7 +239,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
 
   function planRow(p: PlanProposalRow, plan: NonNullable<PlanProposalRow["plan"]>) {
     const savedBy = names.get(p.created_by) ?? "a member";
-    const writtenNote = `From the plan "${p.title}" saved by ${savedBy} (sample estimate)`;
+    const writtenNote = `From the plan "${p.title}" saved by ${savedBy} (${plan.priceConfidence === "ai" ? "AI estimate, not checked" : "sample estimate"})`;
     return (
       <>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -265,13 +265,13 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
           </div>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="chip">Sample estimate</span>
+          <span className="chip">{plan.priceConfidence === "ai" ? "AI estimate, not checked" : "Sample estimate"}</span>
           <span className={`chip ${p.status === "applied" ? "chip-confirmed" : ""}`} data-testid="plan-status">
             <span aria-hidden>{STATUS_MARK[p.status]}</span> {STATUS_LABEL[p.status]}
           </span>
           {p.status === "proposed" && <FitStatus plan={plan} />}
         </div>
-        {p.status === "proposed" && (
+        {comparable.has(p.id) && (
           <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2.5 font-semibold">
             <input
               type="checkbox"
@@ -293,7 +293,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
               <PlanBreakdown plan={plan} />
               <PlanAssumptions plan={plan} />
             </div>
-            <SampleNote className="mt-3" />
+            <SampleNote className="mt-3" ai={plan.priceConfidence === "ai"} />
           </details>
           <PlanItinerary plan={plan} writtenNote={writtenNote} />
         </div>
@@ -330,7 +330,7 @@ export function PlansCard({ trip, members, me, isOrganizer, plans, onChanged, on
           Plans
         </h2>
         <p className="text-sm text-ink-soft">
-          Ideas from the trip builder, all sample estimates in US dollars.{" "}
+          Ideas from the trip builder in US dollars, labelled as sample or AI estimates.{" "}
           <Link href="/plan" className="font-semibold text-cobalt-deep underline underline-offset-2">
             Plan a separate trip
           </Link>

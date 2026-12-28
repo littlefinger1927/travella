@@ -126,7 +126,7 @@ export function DecideSection({ trip, members, me, isOrganizer, onTripChanged, t
     knowsRow: (id) => (dataRef.current?.rowIds.has(id) ?? false) || itemIdsRef.current.has(id) || moneyIdsRef.current.has(id) || budgetIdsRef.current.has(id) || planIdsRef.current.has(id) || bookingIdsRef.current.has(id),
   });
 
-  const appliedDestination = plans.proposals.find((p) => p.status === "applied" && p.plan)?.plan?.destinationId ?? null;
+  const appliedDestination = plans.proposals.find((p) => p.status === "applied" && p.plan?.priceConfidence === "sample")?.plan?.destinationId ?? null;
   const exploreHref = `/explore?trip=${encodeURIComponent(tripId)}${appliedDestination ? `&destination=${encodeURIComponent(appliedDestination)}` : ""}`;
 
   const counts = useMemo(() => {

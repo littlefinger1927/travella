@@ -21,7 +21,7 @@ const input = {
 };
 const idea = { name: "Porto", country: "Portugal", why: "Food." };
 const gemini = (output: unknown) =>
-  vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify(output) }] }] })));
+  vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify(output) }] }] })));
 const post = (route: (r: Request) => Promise<Response>, body: unknown) => route(new Request("http://localhost/x", { method: "POST", body: JSON.stringify(body) }));
 const day = [{ title: "Walk", priceUsd: 0, timeOfDay: "morning" }];
 const draft = { flight: { low: 0, high: 0 }, lodging: { low: 100, high: 100 }, food: { low: 40, high: 40 }, transport: { low: 10, high: 10 }, days: [day, day] };
@@ -48,7 +48,7 @@ describe("AI idea and plan routes (fake Gemini, never the live API)", () => {
     const response = await post(ideasRoute, { input });
     expect(response.status).toBe(200);
     expect(((await response.json()) as { ideas: unknown[] }).ideas).toHaveLength(3);
-    expect(String(fake.mock.calls[0][1].body)).not.toContain("halal");
+    expect(String(fake.mock.calls[0][1]?.body)).not.toContain("halal");
   });
 
   it("returns a finished plan, and nothing at all for an incomplete reply", async () => {

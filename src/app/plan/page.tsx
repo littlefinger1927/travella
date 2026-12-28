@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { AiIdeas } from "@/components/planner/AiIdeas";
 import { PlanResults } from "@/components/planner/PlanResults";
 import { DescribeTrip } from "@/components/planner/DescribeTrip";
 import { PlannerForm } from "@/components/planner/PlannerForm";
@@ -35,6 +36,8 @@ function PlanBuilder() {
   const [startingId, setStartingId] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [tripLink, setTripLink] = useState<string | null>(null);
+  // Which plan the last start was for, so a problem is shown beside the button that was pressed.
+  const [startedFrom, setStartedFrom] = useState<"ai" | "sample">("sample");
 
   function next() {
     const problems = stepErrors(step, form);
@@ -65,6 +68,7 @@ function PlanBuilder() {
 
   async function start(plan: TripPlan, input: PlannerInput) {
     if (!result) return;
+    setStartedFrom(plan.priceConfidence);
     setStartError(null);
     setTripLink(null);
     const trip = validateTripInput({
@@ -132,13 +136,14 @@ function PlanBuilder() {
       </div>
       <div className="mt-8">
         {result ? (
+          <>
           <PlanResults
             input={result.input}
             result={result.result}
             name={name}
             onName={setName}
             startingId={startingId}
-            error={startError}
+            error={startedFrom === "sample" ? startError : null}
             tripLink={tripLink}
             sharingNote={sharingNote(form)}
             onStart={(p, i) => void start(p, i)}
@@ -148,6 +153,16 @@ function PlanBuilder() {
               setErrors([]);
             }}
           />
+          <AiIdeas
+            input={result.input}
+            name={name}
+            onName={setName}
+            startingId={startingId}
+            error={startedFrom === "ai" ? startError : null}
+            tripLink={tripLink}
+            onStart={(p, i) => void start(p, i)}
+          />
+          </>
         ) : (
           <div className="mx-auto max-w-3xl">
             {step === 0 && <DescribeTrip onFill={(answers) => setForm((f) => ({ ...f, ...answers }))} />}

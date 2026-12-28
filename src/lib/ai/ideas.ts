@@ -61,8 +61,8 @@ function range(x: unknown, max: number): Range | null {
 
 export function parseIdea(x: unknown): Idea | null {
   if (!isObj(x)) return null;
-  const name = clean(x.name, 60);
-  const country = clean(x.country, 50);
+  const name = clean(x.name, 40);
+  const country = clean(x.country, 35);
   const why = clean(x.why, 240);
   return name && country && why ? { name, country, why } : null;
 }
