@@ -89,7 +89,7 @@ The page says what is sent, next to the button.
 - `budget_items.source` gains `ai_estimate`.
 - `apply_plan_proposal` uses that source, the title "AI estimate: <category>" and a note ending
   "(AI estimate, not checked)" for AI plans.
-- The saved answers accept an `ai-` destination id.
+- Saved answers are unchanged: they describe the form, not the AI place.
 
 Applied to the local database only. The hosted database changes only with the owner's OK, and
 before the code that needs it is pushed.

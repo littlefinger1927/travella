@@ -61,7 +61,7 @@ export function lodgingCost(params: Pick<CostParams, "people" | "nights" | "dest
 }
 
 /** Amount per person per day x people for nights + 1 days less half a day at each end, in half days. */
-function perDayCost(perPersonPerDay: number, people: number, nights: number): number {
+export function perDayCost(perPersonPerDay: number, people: number, nights: number): number {
   const halfDays = 2 * (nights + 1) - 1 - 1;
   return divRoundHalfUp(perPersonPerDay * people * halfDays, 2);
 }

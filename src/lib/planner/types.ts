@@ -130,7 +130,7 @@ export type ItineraryItem = {
   pricingUnit: PricingUnit;
   activityId: string | null;
   kind: ItineraryKind;
-  confidence: "sample";
+  confidence: "sample" | "ai";
 };
 
 export type Pacing = "lean" | "balanced" | "comfortable";
@@ -161,7 +161,8 @@ export type TripPlan = {
   budgetUsedPercent: number;
   itinerary: ItineraryItem[];
   assumptions: string[];
-  priceConfidence: "sample";
+  /** "ai": estimated by Gemini and not checked against anything. */
+  priceConfidence: "sample" | "ai";
   notes: string[];
 };
 
