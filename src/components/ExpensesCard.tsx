@@ -73,6 +73,8 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
   const [pendingCurrency, setPendingCurrency] = useState<string | null>(null);
   // Bumped after a successful add so the form comes back empty.
   const [formGen, setFormGen] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [addMoved, setAddMoved] = useState(false);
 
   async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
     setError(null);
@@ -418,12 +420,27 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
       </div>
 
       {/* Add an expense ---------------------------------------------------------------------- */}
-      {!readOnly && (
+      {!readOnly && !adding && (
+        <button
+          type="button"
+          autoFocus={addMoved}
+          onClick={() => {
+            setError(null);
+            setAdding(true);
+            setAddMoved(true);
+          }}
+          className="btn btn-primary mt-8"
+        >
+          Add an expense
+        </button>
+      )}
+      {!readOnly && adding && (
         <div className="mt-10">
           <h3 className="display text-xl">Add an expense</h3>
           <div className="mt-3">
             <ExpenseForm
               key={formGen}
+              autoFocus
               ariaLabel="Add expense"
               members={members}
               currency={currency}
@@ -431,6 +448,10 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
               submitLabel="Add expense"
               busy={busy}
               onSubmit={(e) => void onAdd(e)}
+              onCancel={() => {
+                setError(null);
+                setAdding(false);
+              }}
             />
           </div>
         </div>
@@ -440,7 +461,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
       <div className="mt-10">
         <h3 className="display text-xl">All expenses</h3>
         {expenses.length === 0 ? (
-          <p className="mt-2 text-ink-soft">No expenses yet. Add the first one above.</p>
+          <p className="mt-2 text-ink-soft">No expenses yet. Add the first one with the button above.</p>
         ) : (
           <ul className="mt-2 flex flex-col">
             {expenses.map((x) => {
@@ -578,9 +599,10 @@ type FormProps = {
   busy: boolean;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
   onCancel?: () => void;
+  autoFocus?: boolean;
 };
 
-function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy, onSubmit, onCancel }: FormProps) {
+function ExpenseForm({ autoFocus, ariaLabel, members, currency, initial, submitLabel, busy, onSubmit, onCancel }: FormProps) {
   // Read once on mount: the form is remounted (new key) after every successful add.
   const [today] = useState(todayIso);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -591,7 +613,7 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
         <label className="lbl">
           What was it for?
-          <input name="title" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Dinner at the harbour" />
+          <input name="title" autoFocus={autoFocus} defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Dinner at the harbour" />
         </label>
         <label className="lbl">
           Amount

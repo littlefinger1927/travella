@@ -87,6 +87,9 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
   const [removing, setRemoving] = useState<string | null>(null);
   const [settling, setSettling] = useState<string | null>(null);
   const [formGen, setFormGen] = useState(0);
+  const [adding, setAdding] = useState(false);
+  // Focus follows the button, so it is only moved once the form has been opened or closed by hand.
+  const [addMoved, setAddMoved] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(() => trip.budget_minor === null);
   // Set once the editor has been opened or closed by hand, so that focus follows it.
   const [budgetMoved, setBudgetMoved] = useState(false);
@@ -457,7 +460,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
       <div className="mt-8">
         <h3 className="display text-xl">Planned costs</h3>
         {items.length === 0 ? (
-          <p className="mt-2 text-ink-soft">No planned costs yet. Add the first one below.</p>
+          <p className="mt-2 text-ink-soft">No planned costs yet. Add the first one with the button below.</p>
         ) : (
           BUDGET_CATEGORIES.filter((c) => items.some((i) => i.category === c)).map((c) => (
             <div key={c} className="mt-4">
@@ -620,12 +623,27 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
           ))
         )}
 
-        {!readOnly && (
+        {!readOnly && !adding && (
+          <button
+            type="button"
+            autoFocus={addMoved}
+            onClick={() => {
+              setError(null);
+              setAdding(true);
+              setAddMoved(true);
+            }}
+            className="btn btn-primary mt-4"
+          >
+            Add a planned cost
+          </button>
+        )}
+        {!readOnly && adding && (
           <div className="mt-8">
             <h4 className="display text-lg">Add a planned cost</h4>
             <div className="mt-3">
               <ItemForm
                 key={formGen}
+                autoFocus
                 ariaLabel="Add planned cost"
                 members={members}
                 currency={currency}
@@ -633,6 +651,10 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
                 submitLabel="Add planned cost"
                 busy={busy}
                 onSubmit={(e) => void onAddItem(e)}
+                onCancel={() => {
+                  setError(null);
+                  setAdding(false);
+                }}
               />
             </div>
           </div>
@@ -741,15 +763,16 @@ type FormProps = {
   busy: boolean;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
   onCancel?: () => void;
+  autoFocus?: boolean;
 };
 
-function ItemForm({ ariaLabel, members, currency, initial, submitLabel, busy, onSubmit, onCancel }: FormProps) {
+function ItemForm({ autoFocus, ariaLabel, members, currency, initial, submitLabel, busy, onSubmit, onCancel }: FormProps) {
   return (
     <form onSubmit={onSubmit} noValidate aria-label={ariaLabel} className="panel flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
         <label className="lbl">
           What is the cost for?
-          <input name="itemTitle" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Flights to Lisbon" />
+          <input name="itemTitle" autoFocus={autoFocus} defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Flights to Lisbon" />
         </label>
         <label className="lbl">
           Amount

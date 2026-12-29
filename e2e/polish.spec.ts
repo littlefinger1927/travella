@@ -1,14 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { createTripAs, lockMay3to4, openTab } from "./helpers";
 
-test("on a phone, a new trip shows every tab and the next step, with dates above the member list", async ({ browser }) => {
+test("on a phone, a new trip has its tabs in one row and shows the next step, with dates above the member list", async ({ browser }) => {
   const { ctx, page } = await createTripAs(browser, "Polish trip", "Maya");
   await page.setViewportSize({ width: 390, height: 844 });
+  const rows = new Set<number>();
   for (const name of ["Overview", "Itinerary", "Activities", "Votes", "Budget", "Bookings"]) {
-    const box = await page.getByRole("tab", { name: new RegExp(`^${name}`) }).boundingBox();
-    expect(box!.x, name).toBeGreaterThanOrEqual(0);
-    expect(box!.x + box!.width, name).toBeLessThanOrEqual(391);
+    rows.add(Math.round((await page.getByRole("tab", { name: new RegExp(`^${name}`) }).boundingBox())!.y));
   }
+  expect(rows.size).toBe(1);
+  // The last tab is off to the side until it is chosen, then it is brought into view.
+  await openTab(page, "Bookings");
+  await expect(page.getByRole("tab", { name: /^Bookings/ })).toBeInViewport({ ratio: 0.99 });
+  await openTab(page, "Overview");
   await expect(page.getByTestId("next-step")).toContainText("Next: invite your friends, then pick the dates");
   await expect(page.getByRole("link", { name: "Go to the invite link" })).toHaveAttribute("href", "#invite");
   const dates = await page.getByRole("heading", { name: "Dates", exact: true }).boundingBox();

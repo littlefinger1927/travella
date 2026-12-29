@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs, openTab } from "./helpers";
+import { createTripAs, openTab, openAddForm } from "./helpers";
 
 test("recording a booking replaces its planned cost in the budget, without counting twice", async ({ browser }) => {
   const { ctx, page } = await createTripAs(browser, "Booking trip", "Maya");
@@ -8,6 +8,7 @@ test("recording a booking replaces its planned cost in the budget, without count
   const budget = page.getByRole("region", { name: "Budget", exact: true });
   await budget.getByLabel("Budget amount").fill("5000");
   await budget.getByRole("button", { name: "Save budget" }).click();
+  await openAddForm(budget, "cost");
   await budget.getByLabel("What is the cost for?").fill("Hotel");
   await budget.getByLabel(/^Amount/).fill("1400");
   await budget.getByLabel("Category").selectOption({ label: "Accommodation" });
