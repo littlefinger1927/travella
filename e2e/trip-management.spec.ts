@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { psql } from "../tests/helpers/db";
-import { createTripAs, joinAs, lockMay3to4, openTab } from "./helpers";
+import { createTripAs, joinAs, lockMay3to4, openTab, openAddForm } from "./helpers";
 
 /** Marks someone departed directly: what leaving does to the row, without the screen for it. */
 const depart = (tripId: string, name: string) =>
@@ -15,6 +15,7 @@ test("someone who left is labelled, not counted and not offered for anything new
 
   // An expense Leo shares, so Leo still owes money after leaving. Sam owes nothing.
   await openTab(org.page, "Budget");
+  await openAddForm(org.page, "expense");
   const add = org.page.getByRole("form", { name: "Add expense" });
   await add.getByLabel("What was it for?").fill("Dinner");
   await add.getByLabel("Amount").fill("90");
@@ -28,6 +29,7 @@ test("someone who left is labelled, not counted and not offered for anything new
   await expect(add.getByRole("checkbox", { name: /Leo/ })).toHaveCount(0, { timeout: 15_000 });
   await expect(add.getByRole("checkbox", { name: /Sam/ })).toHaveCount(0);
   await expect(add.getByLabel("Paid by").locator("option")).toHaveText(["Maya"]);
+  await openAddForm(org.page, "cost");
   await expect(org.page.getByRole("form", { name: "Add planned cost" }).getByLabel("For").locator("option")).toHaveText(["Everyone", "Maya"]);
 
   // Old money stays: Leo is still owing and can be paid back; square-and-gone Sam is not listed.
@@ -95,6 +97,7 @@ test("a member leaves, drops out of new splits, and can rejoin", async ({ browse
   const leo = await joinAs(browser, org.inviteUrl, "Leo");
   // Leo owes half of a dinner: leaving says so and does not block.
   await openTab(org.page, "Budget");
+  await openAddForm(org.page, "expense");
   const add = org.page.getByRole("form", { name: "Add expense" });
   await add.getByLabel("What was it for?").fill("Dinner");
   await add.getByLabel("Amount").fill("90");
@@ -195,6 +198,7 @@ test("a payer who leaves while the expense form is open stays selected", async (
   const leo = await joinAs(browser, org.inviteUrl, "Leo");
   const tripId = new URL(org.page.url()).pathname.split("/").pop()!;
   await openTab(org.page, "Budget");
+  await openAddForm(org.page, "expense");
   const add = org.page.getByRole("form", { name: "Add expense" });
   const payer = add.getByLabel("Paid by");
   await expect(payer.locator("option")).toHaveText(["Maya", "Leo"], { timeout: 15_000 });

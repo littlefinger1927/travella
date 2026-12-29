@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { createTripAs, joinAs, lockMay3to4, openTab, type TripTabName } from "./helpers";
+import { createTripAs, joinAs, lockMay3to4, openTab, type TripTabName, openAddForm } from "./helpers";
 
 test.use({ actionTimeout: 10_000 });
 
@@ -30,6 +30,7 @@ async function richTrip(browser: import("@playwright/test").Browser) {
   await budget.getByRole("button", { name: "Save budget" }).click();
   await expect(budget.getByTestId("budget-summary")).toContainText("$2,000.00");
   const exp = org.page.getByRole("region", { name: "Expenses", exact: true });
+  await openAddForm(exp, "expense");
   await exp.getByLabel("What was it for?").fill("Dinner");
   await exp.getByLabel("Amount").fill("90");
   await exp.getByRole("button", { name: "Add expense" }).click();

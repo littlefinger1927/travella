@@ -3,9 +3,10 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Avatar, AvatarStack } from "@/components/Avatar";
+import { Avatar } from "@/components/Avatar";
 import { DecideSection } from "@/components/DecideSection";
 import { TripExit } from "@/components/TripExit";
+import { TripHero } from "@/components/TripHero";
 import { TripSettings } from "@/components/TripSettings";
 import type { TripMember } from "@/components/types";
 import { claimPendingTransfer } from "@/lib/account";
@@ -273,24 +274,15 @@ function TripHome() {
   return (
     <main className="page flex-1 pb-24">
       {tab === "overview" ? (
-        <header
-          className="mb-8 mt-2 flex flex-col gap-6 rounded-[1.75rem] bg-cobalt-deep px-6 py-8 text-white sm:px-10 sm:py-10 lg:flex-row lg:items-end lg:justify-between"
-          style={{ ["--ring" as string]: "var(--cobalt-deep)" }}
-        >
-          <div className="min-w-0">
-            <h1 className="display text-[clamp(2.25rem,5.5vw,4.25rem)] leading-[0.98]" data-testid="trip-name">
-              {trip.name}
-            </h1>
-            <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-lg text-white/85">
-              {trip.destination && <span>{trip.destination}</span>}
-              <span>{dates ?? "Dates not chosen yet"}</span>
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <AvatarStack people={current.map((m) => ({ name: m.display_name, index: members.indexOf(m) }))} size={44} />
-            <span className="text-sm font-semibold text-white/85">{current.length} going</span>
-          </div>
-        </header>
+        <TripHero
+          name={trip.name}
+          destination={trip.destination}
+          dates={dates}
+          start={trip.start_date}
+          end={trip.end_date}
+          cancelled={trip.status === "cancelled"}
+          people={current.map((m) => ({ name: m.display_name, index: members.indexOf(m) }))}
+        />
       ) : (
         <header className="mb-4 mt-2">
           <h1 className="display text-[clamp(1.75rem,4vw,2.5rem)] leading-[1.02]" data-testid="trip-name">

@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { createTripAs, joinAs, openTab } from "./helpers";
+import { createTripAs, joinAs, openTab, openAddForm } from "./helpers";
 
 const addForm = (budget: Locator) => budget.getByRole("form", { name: "Add planned cost" });
 
@@ -7,6 +7,7 @@ async function addCost(
   budget: Locator,
   c: { title: string; category: string; amount: string; unit: "Per person" | "Per group"; forWho?: string },
 ) {
+  await openAddForm(budget, "cost");
   const form = addForm(budget);
   await form.getByLabel("What is the cost for?").fill(c.title);
   await form.getByLabel(/^Category/).selectOption({ label: c.category });
@@ -73,6 +74,7 @@ test("a group plans a budget, keeps limits private, settles an estimate without 
 
   // Expense in the same category: counted twice until the estimate is marked as spent.
   const orgExp = org.page.getByRole("region", { name: "Expenses", exact: true });
+  await openAddForm(orgExp, "expense");
   await orgExp.getByLabel("What was it for?").fill("Hotel deposit");
   await orgExp.getByLabel("Amount").fill("400");
   await orgExp.getByLabel("Category").selectOption({ label: "Accommodation" });
@@ -144,6 +146,7 @@ test("a per-person budget follows the size of the group, and bad input is explai
   await expect(budget.getByTestId("budget-dashboard")).toContainText(/Remaining\s*\$2,000\.00/);
 
   // Checks before anything is sent.
+  await openAddForm(budget, "cost");
   const add = budget.getByRole("button", { name: "Add planned cost" });
   await add.click();
   await expect(budget.getByRole("alert")).toContainText("Say what the cost is for");

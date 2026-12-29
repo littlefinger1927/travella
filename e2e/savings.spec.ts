@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs, openTab } from "./helpers";
+import { createTripAs, openTab, openAddForm } from "./helpers";
 
 test("an over-budget trip shows what could be skipped, and removes it only when asked", async ({ browser }) => {
   const { ctx, page } = await createTripAs(browser, "Savings trip", "Maya");
@@ -10,6 +10,7 @@ test("an over-budget trip shows what could be skipped, and removes it only when 
   await expect(budget.getByTestId("budget-summary")).toContainText("$1,000.00");
 
   const add = async (title: string, category: string, amount: string) => {
+    await openAddForm(budget, "cost");
     const form = budget.getByRole("form", { name: "Add planned cost" });
     await form.getByLabel("What is the cost for?").fill(title);
     await form.getByLabel(/^Category/).selectOption({ label: category });

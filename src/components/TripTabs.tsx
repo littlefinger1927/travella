@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useEffect, type KeyboardEvent } from "react";
 import { TRIP_TABS, nextTabForKey, panelDomId, tabDomId, type TripTab } from "@/lib/tripTabs";
 
 type Props = {
@@ -12,10 +12,14 @@ type Props = {
 
 /**
  * Trip sections as a WAI-ARIA tab list: one tab stop, Arrow, Home and End move between tabs.
- * The active tab is bold with an underline bar (not only a color). On a phone the tabs wrap into two rows of three,
- * so none is hidden off the side.
+ * The active tab is bold with an underline bar (not only a color). On a phone they stay in one row that
+ * swipes to the screen edges, and the selected tab is scrolled into view.
  */
 export function TripTabs({ tab, onSelect, counts = {} }: Props) {
+  useEffect(() => {
+    document.getElementById(tabDomId(tab))?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
+
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const next = nextTabForKey(tab, e.key);
     if (!next) return;
@@ -26,7 +30,7 @@ export function TripTabs({ tab, onSelect, counts = {} }: Props) {
 
   return (
     <div className="mb-8 border-b-2 border-line" data-testid="trip-tabs">
-      <div role="tablist" aria-label="Trip sections" onKeyDown={onKeyDown} className="grid grid-cols-3 gap-x-1 sm:flex">
+      <div role="tablist" aria-label="Trip sections" onKeyDown={onKeyDown} className="-mx-5 -mb-0.5 flex overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] sm:mx-0 sm:gap-x-1 sm:px-0">
         {TRIP_TABS.map((t) => {
           const active = t.id === tab;
           const c = counts[t.id];
@@ -40,7 +44,7 @@ export function TripTabs({ tab, onSelect, counts = {} }: Props) {
               aria-controls={panelDomId(t.id)}
               tabIndex={active ? 0 : -1}
               onClick={() => onSelect(t.id)}
-              className={`relative -mb-0.5 inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap border-b-4 px-3 text-base text-ink focus-visible:[outline-offset:-3px] sm:px-4 ${
+              className={`relative inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-4 px-3 text-base text-ink focus-visible:[outline-offset:-3px] sm:px-4 ${
                 active ? "border-ink font-bold" : "border-transparent font-semibold text-ink-soft hover:text-ink"
               }`}
             >

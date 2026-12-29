@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createTripAs, joinAs, openTab } from "./helpers";
+import { createTripAs, joinAs, openTab, openAddForm } from "./helpers";
 
 test("a group records expenses and settles up, live", async ({ browser }) => {
   const org = await createTripAs(browser, "Lisbon weekend", "Maya");
@@ -11,9 +11,11 @@ test("a group records expenses and settles up, live", async ({ browser }) => {
   const friendExp = friend.page.getByRole("region", { name: "Expenses", exact: true });
 
   await expect(orgExp.getByText("Add an expense to see who owes whom.")).toBeVisible();
+  await openAddForm(friendExp, "expense");
   await expect(friendExp.getByLabel("What was it for?")).toBeVisible();
 
   // Maya paid 90.00 for dinner, split between both of them.
+  await openAddForm(orgExp, "expense");
   await orgExp.getByLabel("What was it for?").fill("Dinner");
   await orgExp.getByLabel("Amount").fill("90.00");
   await expect(orgExp.getByLabel("Paid by")).toHaveValue(/.+/);
@@ -60,6 +62,7 @@ test("a group records expenses and settles up, live", async ({ browser }) => {
   await expect(balance("Leo")).toContainText("is settled up");
 
   // Leo paid 10.01 for snacks, split two ways: the odd cent goes to the first member (Maya).
+  await openAddForm(friendExp, "expense");
   await friendExp.getByLabel("What was it for?").fill("Snacks");
   await friendExp.getByLabel("Amount").fill("10.01");
   await friendExp.getByLabel("Paid by").selectOption({ label: "Leo" });
@@ -106,6 +109,7 @@ test("the organizer can pick the currency before any money is recorded", async (
   await expect(friendExp.getByText("JPY", { exact: true }).first()).toBeVisible();
 
   // Yen have no fraction digits.
+  await openAddForm(exp, "expense");
   await exp.getByLabel("What was it for?").fill("Ramen");
   await exp.getByLabel("Amount").fill("1500.50");
   await exp.getByRole("button", { name: "Add expense" }).click();
@@ -125,6 +129,7 @@ test("the form explains what is wrong before sending anything", async ({ browser
   const org = await createTripAs(browser, "Checks trip", "Maya");
   await openTab(org.page, "Budget");
   const exp = org.page.getByRole("region", { name: "Expenses", exact: true });
+  await openAddForm(exp, "expense");
   const add = exp.getByRole("button", { name: "Add expense" });
 
   await add.click();
@@ -155,6 +160,7 @@ test("an outsider with a trip link sees no expense data", async ({ browser }) =>
   const org = await createTripAs(browser, "Private money", "Maya");
   await openTab(org.page, "Budget");
   const exp = org.page.getByRole("region", { name: "Expenses", exact: true });
+  await openAddForm(exp, "expense");
   await exp.getByLabel("What was it for?").fill("Secret dinner");
   await exp.getByLabel("Amount").fill("42");
   await exp.getByRole("button", { name: "Add expense" }).click();

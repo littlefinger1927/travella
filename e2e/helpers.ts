@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 /** Create a trip as a new organizer in a fresh browser context; returns the page and invite URL. */
 export async function createTripAs(browser: Browser, name: string, organizerName: string) {
@@ -58,4 +58,13 @@ export async function openTab(page: Page, name: TripTabName) {
   const tab = page.getByRole("tab", { name: new RegExp(`^${name}`) });
   if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/** The budget tab's add forms open from a button. Safe to call when the form is already open. */
+export async function openAddForm(scope: Page | Locator, which: "cost" | "expense") {
+  const open = scope.getByRole("button", { name: which === "cost" ? "Add a planned cost" : "Add an expense" });
+  const form = scope.getByRole("form", { name: which === "cost" ? "Add planned cost" : "Add expense" });
+  await expect(open.or(form)).toBeVisible();
+  if (await open.isVisible()) await open.click();
+  await expect(form).toBeVisible();
 }

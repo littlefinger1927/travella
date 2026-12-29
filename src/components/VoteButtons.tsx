@@ -3,7 +3,7 @@
 import { VOTE_LABEL, voteButtonName, type Vote } from "@/lib/tally";
 
 function Icon({ vote }: { vote: Vote }) {
-  const common = { width: 14, height: 14, viewBox: "0 0 14 14", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+  const common = { width: 14, height: 14, viewBox: "0 0 14 14", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, className: "shrink-0" } as const;
   if (vote === "up") return <svg {...common}><path d="M2.5 8.5 7 4l4.5 4.5" /></svg>;
   if (vote === "down") return <svg {...common}><path d="M2.5 5.5 7 10l4.5-4.5" /></svg>;
   return <svg {...common}><path d="M3 7h8" /></svg>;
@@ -25,7 +25,7 @@ const ACTIVE: Record<Vote, string> = {
 
 export function VoteButtons({ subject, current, disabled, onVote }: Props) {
   return (
-    <div className="inline-flex gap-1.5" role="group" aria-label={`Votes on ${subject}`}>
+    <div className="flex w-full gap-1.5 sm:w-auto" role="group" aria-label={`Votes on ${subject}`}>
       {(["up", "maybe", "down"] as const).map((vote) => (
         <button
           key={vote}
@@ -34,7 +34,7 @@ export function VoteButtons({ subject, current, disabled, onVote }: Props) {
           aria-pressed={current === vote}
           disabled={disabled}
           onClick={() => onVote(vote)}
-          className={`btn btn-small min-w-[5.25rem] gap-1.5 border-[1.5px] ${
+          className={`btn btn-small min-w-0 flex-auto gap-1 !px-1.5 border-[1.5px] sm:min-w-[5.25rem] sm:flex-none sm:gap-1.5 sm:!px-[0.9rem] ${
             current === vote ? ACTIVE[vote] : "border-line bg-paper text-ink hover:border-[var(--line-strong)]"
           }`}
         >
