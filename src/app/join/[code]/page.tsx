@@ -150,7 +150,7 @@ function JoinPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="field"
-              placeholder="Leo"
+              placeholder="e.g. Leo"
               required
               maxLength={40}
               autoComplete="nickname"

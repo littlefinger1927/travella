@@ -115,7 +115,7 @@ export function PlannerForm({ form, setForm, step, errors, onBack, onNext, onSub
             <div className="flex flex-col gap-5 sm:flex-row">
               <label className="lbl min-w-0 flex-1">
                 Budget amount
-                <input value={form.budget} onChange={(e) => set("budget", e.target.value)} inputMode="decimal" className="field" placeholder="2500" autoComplete="off" />
+                <input value={form.budget} onChange={(e) => set("budget", e.target.value)} inputMode="decimal" className="field" placeholder="e.g. 2500" autoComplete="off" />
               </label>
               <label className="lbl min-w-0 flex-1">
                 Budget is
@@ -127,7 +127,7 @@ export function PlannerForm({ form, setForm, step, errors, onBack, onNext, onSub
             </div>
             <label className="lbl sm:max-w-[16rem]">
               How many people?
-              <input value={form.people} onChange={(e) => set("people", e.target.value)} inputMode="numeric" className="field" placeholder="4" autoComplete="off" />
+              <input value={form.people} onChange={(e) => set("people", e.target.value)} inputMode="numeric" className="field" placeholder="e.g. 4" autoComplete="off" />
             </label>
           </>
         )}
@@ -137,7 +137,7 @@ export function PlannerForm({ form, setForm, step, errors, onBack, onNext, onSub
             <div className="flex flex-col gap-5 sm:flex-row">
               <label className="lbl min-w-0 flex-1">
                 Departure city
-                <input value={form.departureCity} onChange={(e) => set("departureCity", e.target.value)} maxLength={80} className="field" placeholder="Chicago" autoComplete="off" />
+                <input value={form.departureCity} onChange={(e) => set("departureCity", e.target.value)} maxLength={80} className="field" placeholder="e.g. Chicago" autoComplete="off" />
               </label>
               <label className="lbl min-w-0 flex-1">
                 Departure region
@@ -177,7 +177,7 @@ export function PlannerForm({ form, setForm, step, errors, onBack, onNext, onSub
             )}
             <label className="lbl sm:max-w-[16rem]">
               Nights
-              <input value={form.nights} onChange={(e) => set("nights", e.target.value)} inputMode="numeric" className="field" placeholder="4" autoComplete="off" />
+              <input value={form.nights} onChange={(e) => set("nights", e.target.value)} inputMode="numeric" className="field" placeholder="e.g. 4" autoComplete="off" />
             </label>
             <Group legend="When">
               <label className={tick}>

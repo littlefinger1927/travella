@@ -73,7 +73,7 @@ export function AiIdeas({ input, name, onName, startingId, error, tripLink, onSt
   const unmentioned = input.dietary.length > 0 || input.accessibility.length > 0;
 
   return (
-    <section aria-labelledby="ai-heading" className="panel mt-10 flex flex-col gap-4">
+    <section aria-labelledby="ai-heading" className="panel mb-10 flex flex-col gap-4">
       <div>
         <h2 id="ai-heading" className="display text-3xl">
           Ideas from Gemini
@@ -138,7 +138,7 @@ export function AiIdeas({ input, name, onName, startingId, error, tripLink, onSt
           <PlanItinerary plan={plan} />
           <label className="lbl sm:max-w-[20rem]">
             Name to start this trip with
-            <input value={name} onChange={(e) => onName(e.target.value)} maxLength={40} className="field" placeholder="Maya" autoComplete="nickname" />
+            <input value={name} onChange={(e) => onName(e.target.value)} maxLength={40} className="field" placeholder="e.g. Maya" autoComplete="nickname" />
           </label>
           {error && (
             <div role="alert" className="alert">

@@ -57,7 +57,7 @@ export function DescribeTrip({ onFill }: { onFill: (answers: Answers) => void })
           maxLength={MAX_REQUEST_CHARS}
           rows={3}
           className="field"
-          placeholder="Four friends from London, five days, $5,000 total, beaches and great food"
+          placeholder="e.g. Four friends from London, five days, $5,000 total, beaches and great food"
         />
       </label>
       {ai && <p className="text-sm text-ink-soft">These words are sent to Google&apos;s Gemini to be read. Leave out names and health details.</p>}

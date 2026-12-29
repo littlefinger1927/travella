@@ -70,7 +70,7 @@ export default function NewTripPage() {
             <input
               name="name"
               className={field}
-              placeholder="Lisbon weekend"
+              placeholder="e.g. Lisbon weekend"
               required
               maxLength={80}
               autoComplete="off"
@@ -78,7 +78,7 @@ export default function NewTripPage() {
           </label>
           <label className="lbl">
             Where to (rough idea is fine)
-            <input name="destination" className={field} placeholder="Lisbon" maxLength={120} autoComplete="off" />
+            <input name="destination" className={field} placeholder="e.g. Lisbon" maxLength={120} autoComplete="off" />
           </label>
           <div className="flex flex-col gap-5 sm:flex-row">
             <label className="lbl min-w-0 flex-1">
@@ -92,14 +92,14 @@ export default function NewTripPage() {
           </div>
           <label className="lbl">
             How many people?
-            <input name="groupSize" inputMode="numeric" className={field} placeholder="6" />
+            <input name="groupSize" inputMode="numeric" className={field} placeholder="e.g. 6" />
           </label>
           <label className="lbl">
             Your name
             <input
               name="displayName"
               className={field}
-              placeholder="Maya"
+              placeholder="e.g. Maya"
               required
               maxLength={40}
               autoComplete="nickname"

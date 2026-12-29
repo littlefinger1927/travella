@@ -290,7 +290,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
                   inputMode="decimal"
                   autoComplete="off"
                   defaultValue={trip.budget_minor === null ? "" : formatAmountInput(trip.budget_minor, currency)}
-                  placeholder={currency === "JPY" ? "200000" : "0.00"}
+                  placeholder={currency === "JPY" ? "e.g. 200000" : "0.00"}
                   className="field tnum !pr-14"
                 />
                 <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-ink-soft">
@@ -658,7 +658,7 @@ export function BudgetCard({ trip, members, me, isOrganizer, budget, money, book
                   inputMode="decimal"
                   autoComplete="off"
                   defaultValue={myLimit ? formatAmountInput(myLimit.comfortable_minor, currency) : ""}
-                  placeholder={currency === "JPY" ? "100000" : "0.00"}
+                  placeholder={currency === "JPY" ? "e.g. 100000" : "0.00"}
                   className="field tnum !pr-14"
                 />
                 <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-ink-soft">
@@ -749,7 +749,7 @@ function ItemForm({ ariaLabel, members, currency, initial, submitLabel, busy, on
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
         <label className="lbl">
           What is the cost for?
-          <input name="itemTitle" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="Flights to Lisbon" />
+          <input name="itemTitle" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Flights to Lisbon" />
         </label>
         <label className="lbl">
           Amount
@@ -759,7 +759,7 @@ function ItemForm({ ariaLabel, members, currency, initial, submitLabel, busy, on
               inputMode="decimal"
               autoComplete="off"
               defaultValue={initial.amount}
-              placeholder={currency === "JPY" ? "30000" : "0.00"}
+              placeholder={currency === "JPY" ? "e.g. 30000" : "0.00"}
               className="field tnum !pr-14"
             />
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-ink-soft">

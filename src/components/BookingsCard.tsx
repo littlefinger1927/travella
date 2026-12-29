@@ -112,7 +112,7 @@ export function BookingsCard({ trip, members, me, isOrganizer, bookings, items, 
       >
         <label className="lbl">
           What is booked?
-          <input name="title" autoFocus maxLength={120} autoComplete="off" defaultValue={booking?.title ?? ""} className="field" placeholder="Flights to Lisbon" />
+          <input name="title" autoFocus maxLength={120} autoComplete="off" defaultValue={booking?.title ?? ""} className="field" placeholder="e.g. Flights to Lisbon" />
         </label>
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="lbl">

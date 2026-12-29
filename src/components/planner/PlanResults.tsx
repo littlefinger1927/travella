@@ -82,7 +82,7 @@ export function PlanResults({ input, result, name, onName, startingId, error, tr
       {comparing && picked.length >= 2 && <PlanCompare plans={picked} onClose={() => setComparing(false)} />}
       <label className="lbl sm:max-w-[20rem]">
         Your name (for the trip)
-        <input value={name} onChange={(e) => onName(e.target.value)} maxLength={40} className="field" placeholder="Maya" autoComplete="nickname" />
+        <input value={name} onChange={(e) => onName(e.target.value)} maxLength={40} className="field" placeholder="e.g. Maya" autoComplete="nickname" />
       </label>
       <p className="text-sm text-ink-soft" data-testid="plan-sharing-note">
         Starting a trip saves the plan to it, and everyone in the trip can see it. {sharingNote}
@@ -134,13 +134,13 @@ export function PlanResults({ input, result, name, onName, startingId, error, tr
                   <span className="chip">Sample estimate</span>
                 </div>
               </div>
-              <PlanBreakdown plan={plan} />
-              <div>
-                <h4 className="text-sm font-semibold">Assumptions</h4>
-                <div className="mt-1">
+              <details>
+                <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-cobalt-deep underline-offset-2 hover:underline">Costs and assumptions</summary>
+                <div className="mt-2 flex flex-col gap-4">
+                  <PlanBreakdown plan={plan} />
                   <PlanAssumptions plan={plan} />
                 </div>
-              </div>
+              </details>
               {plan.notes
                 .filter((n) => !/^Sample estimate/.test(n))
                 .map((n) => (
