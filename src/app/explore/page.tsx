@@ -270,7 +270,7 @@ function Explore() {
               value={queryText}
               maxLength={MAX_QUERY_LENGTH}
               autoComplete="off"
-              placeholder="Walk, museum, Lisbon"
+              placeholder="e.g. Walk, museum, Lisbon"
               onChange={(e) => {
                 setQueryText(e.target.value);
                 change({ query: e.target.value });

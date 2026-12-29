@@ -134,7 +134,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
             </label>
             <label className="lbl">
               What is it?
-              <input name="title" autoFocus={askedToAdd} maxLength={120} autoComplete="off" className="field" placeholder="Alfama walking tour" />
+              <input name="title" autoFocus={askedToAdd} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Alfama walking tour" />
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -144,7 +144,7 @@ export function PlacesCard({ trip, members, me, isOrganizer, data, onChanged, ex
             </label>
             <label className="lbl">
               Note (optional)
-              <input name="note" maxLength={500} autoComplete="off" className="field" placeholder="Why it's worth the group's time" />
+              <input name="note" maxLength={500} autoComplete="off" className="field" placeholder="e.g. Why it's worth the group's time" />
             </label>
           </div>
           <div>

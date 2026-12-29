@@ -64,6 +64,8 @@ function PlanBuilder() {
     setStartError(null);
     setTripLink(null);
     setResult({ input: valid.value, result: generatePlans(valid.value) });
+    // The button is far down the form. Start the results at the top, where the AI ideas are.
+    window.scrollTo(0, 0);
   }
 
   async function start(plan: TripPlan, input: PlannerInput) {
@@ -118,16 +120,20 @@ function PlanBuilder() {
       {/* The questions sit in one centred column; the three results use the full width. */}
       <div className={`pt-4 lg:pt-8 ${result ? "" : "mx-auto max-w-3xl"}`}>
         <h1 className="display text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">Plan a trip</h1>
-        <p className="mt-4 max-w-[34rem] text-lg text-ink-soft">
-          Answer a few questions and get up to three plans with honest cost estimates and a day-by-day itinerary. No account needed.
-        </p>
-        <p className="mt-2 text-sm text-ink-soft">
-          Not sure where to go?{" "}
-          <Link href="/destinations" className="font-semibold text-cobalt-deep underline underline-offset-2">
-            Find a destination first
-          </Link>
-          .
-        </p>
+        {!result && (
+          <>
+            <p className="mt-4 max-w-[34rem] text-lg text-ink-soft">
+              Answer a few questions and get up to three plans with honest cost estimates and a day-by-day itinerary. No account needed.
+            </p>
+            <p className="mt-2 text-sm text-ink-soft">
+              Not sure where to go?{" "}
+              <Link href="/destinations" className="font-semibold text-cobalt-deep underline underline-offset-2">
+                Find a destination first
+              </Link>
+              .
+            </p>
+          </>
+        )}
         {prefilled && !result && (
           <p role="status" className="mt-3 max-w-[34rem] rounded-xl bg-mist p-3 text-sm" data-testid="plan-prefilled">
             We filled in your answers from the destination finder. Check them and change anything. Food and access needs are never carried over, so you will be asked about them again.
@@ -137,6 +143,15 @@ function PlanBuilder() {
       <div className="mt-8">
         {result ? (
           <>
+          <AiIdeas
+            input={result.input}
+            name={name}
+            onName={setName}
+            startingId={startingId}
+            error={startedFrom === "ai" ? startError : null}
+            tripLink={tripLink}
+            onStart={(p, i) => void start(p, i)}
+          />
           <PlanResults
             input={result.input}
             result={result.result}
@@ -152,15 +167,6 @@ function PlanBuilder() {
               setStep(0);
               setErrors([]);
             }}
-          />
-          <AiIdeas
-            input={result.input}
-            name={name}
-            onName={setName}
-            startingId={startingId}
-            error={startedFrom === "ai" ? startError : null}
-            tripLink={tripLink}
-            onStart={(p, i) => void start(p, i)}
           />
           </>
         ) : (

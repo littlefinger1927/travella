@@ -356,7 +356,7 @@ export function ExpensesCard({ trip, members, me, isOrganizer, money, onChanged,
                   inputMode="decimal"
                   autoComplete="off"
                   defaultValue={payment.amountMinor ? formatAmountInput(payment.amountMinor, currency) : ""}
-                  placeholder={currency === "JPY" ? "1500" : "0.00"}
+                  placeholder={currency === "JPY" ? "e.g. 1500" : "0.00"}
                   className="field tnum"
                 />
               </label>
@@ -591,7 +591,7 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
       <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
         <label className="lbl">
           What was it for?
-          <input name="title" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="Dinner at the harbour" />
+          <input name="title" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Dinner at the harbour" />
         </label>
         <label className="lbl">
           Amount
@@ -601,7 +601,7 @@ function ExpenseForm({ ariaLabel, members, currency, initial, submitLabel, busy,
               inputMode="decimal"
               autoComplete="off"
               defaultValue={initial.amount}
-              placeholder={currency === "JPY" ? "1500" : "0.00"}
+              placeholder={currency === "JPY" ? "e.g. 1500" : "0.00"}
               className="field tnum !pr-14"
             />
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-ink-soft">

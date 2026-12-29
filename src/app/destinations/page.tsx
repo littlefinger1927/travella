@@ -118,7 +118,7 @@ export default function DestinationsPage() {
           <div className="flex flex-col gap-5 sm:flex-row lg:flex-col">
             <label className="lbl min-w-0 flex-1">
               Budget amount
-              <input value={a.budget} onChange={(e) => set("budget", e.target.value)} inputMode="decimal" className="field" placeholder="2500" autoComplete="off" />
+              <input value={a.budget} onChange={(e) => set("budget", e.target.value)} inputMode="decimal" className="field" placeholder="e.g. 2500" autoComplete="off" />
             </label>
             <label className="lbl min-w-0 flex-1">
               Budget is
@@ -131,11 +131,11 @@ export default function DestinationsPage() {
           <div className="grid grid-cols-2 items-end gap-3">
             <label className="lbl min-w-0 flex-1">
               How many people?
-              <input value={a.people} onChange={(e) => set("people", e.target.value)} inputMode="numeric" className="field" placeholder="4" autoComplete="off" />
+              <input value={a.people} onChange={(e) => set("people", e.target.value)} inputMode="numeric" className="field" placeholder="e.g. 4" autoComplete="off" />
             </label>
             <label className="lbl min-w-0 flex-1">
               Nights
-              <input value={a.nights} onChange={(e) => set("nights", e.target.value)} inputMode="numeric" className="field" placeholder="4" autoComplete="off" />
+              <input value={a.nights} onChange={(e) => set("nights", e.target.value)} inputMode="numeric" className="field" placeholder="e.g. 4" autoComplete="off" />
             </label>
           </div>
           <label className="lbl">

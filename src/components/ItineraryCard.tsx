@@ -373,7 +373,7 @@ function ItemForm({ day, days, initial, submitLabel, busy, onSubmit, onCancel }:
       <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
         <label className="lbl">
           Title
-          <input name="title" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="Dinner at the harbour" />
+          <input name="title" defaultValue={initial.title} maxLength={120} autoComplete="off" className="field" placeholder="e.g. Dinner at the harbour" />
         </label>
         <label className="lbl">
           Time (optional)
@@ -383,7 +383,7 @@ function ItemForm({ day, days, initial, submitLabel, busy, onSubmit, onCancel }:
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="lbl">
           Note (optional)
-          <input name="note" defaultValue={initial.note} maxLength={500} autoComplete="off" className="field" placeholder="Booked for four" />
+          <input name="note" defaultValue={initial.note} maxLength={500} autoComplete="off" className="field" placeholder="e.g. Booked for four" />
         </label>
         <label className="lbl">
           Link (optional)
