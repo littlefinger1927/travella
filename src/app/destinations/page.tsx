@@ -1,5 +1,7 @@
 "use client";
 
+import { Print } from "@/components/Print";
+import { PHOTOS } from "@/lib/photos";
 import Link from "next/link";
 import { useState } from "react";
 import { Group, INTEREST_OPTIONS, STYLE_OPTIONS, ACCESS_OPTIONS, tick, toggle } from "@/components/planner/PlannerForm";
@@ -96,11 +98,14 @@ export default function DestinationsPage() {
 
   return (
     <main className="page flex-1 pb-20">
-      <div className="pt-4 lg:pt-8">
+      <div className="pt-4 lg:grid lg:grid-cols-[1fr_26rem] lg:items-center lg:gap-16 lg:pt-8">
+        <div>
         <h1 className="display text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">Find a destination</h1>
         <p className="mt-4 max-w-[36rem] text-lg text-ink-soft">
           Not sure where to go? Tell us your budget and what you like, and see how our sample destinations compare. No account needed.
         </p>
+        </div>
+        <Print photo={PHOTOS["cape-town"]} note="Cape Town?" date="02 18" sizes="420px" className="hidden rotate-2 lg:block" />
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">

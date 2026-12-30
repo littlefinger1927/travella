@@ -1,5 +1,7 @@
 "use client";
 
+import { Print } from "@/components/Print";
+import { PHOTOS } from "@/lib/photos";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -70,6 +72,7 @@ export default function NewTripPage() {
             <li>Everyone marks the days they are free.</li>
             <li>Vote on places, then lock the plan.</li>
           </ol>
+          <Print photo={PHOTOS["home-friends"]} note="Next summer?" date="07 12" ratio="3 / 2" sizes="560px" className="mt-10 hidden -rotate-2 lg:block" />
         </div>
         <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-5">
           <label className="lbl">

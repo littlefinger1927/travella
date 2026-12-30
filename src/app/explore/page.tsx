@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import Image from "next/image";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityCard, type TripActions } from "@/components/explore/ActivityCard";
 import { ExploreBanner } from "@/components/explore/ExploreBanner";
+import { PHOTO_FOCUS } from "@/components/planner/PlanPhoto";
+import { destinationPhoto } from "@/lib/photos";
 import { ProviderSection } from "@/components/explore/ProviderSection";
 import { claimPendingTransfer } from "@/lib/account";
 import { headcountOf } from "@/lib/budget";
@@ -259,6 +262,39 @@ function Explore() {
           </p>
         )}
         {destination && <ExploreBanner destinationId={destination.id} name={`${destination.name}, ${destination.country}`} />}
+        {!destination && (
+          <ul
+            aria-label="Places"
+            className="-mx-5 mt-5 flex snap-x gap-4 overflow-x-auto px-5 pb-4 pt-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0"
+          >
+            {DESTINATIONS.map((d) => {
+              const photo = destinationPhoto(d.id);
+              if (!photo) return null;
+              return (
+                <li key={d.id} className="w-60 shrink-0 snap-start sm:w-auto">
+                  <button
+                    type="button"
+                    aria-label={`Show activities in ${d.name}`}
+                    onClick={() => apply({ ...filters, destinationId: d.id }, sort)}
+                    className="print block w-full cursor-pointer text-left"
+                  >
+                    <span className="relative block aspect-[4/3] overflow-hidden">
+                      <Image
+                        src={photo.src}
+                        alt=""
+                        fill
+                        sizes="(min-width: 640px) 360px, 240px"
+                        className="object-cover"
+                        style={{ objectPosition: PHOTO_FOCUS[d.id] ?? "50% 50%" }}
+                      />
+                    </span>
+                    <span className="caption block">{d.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <section aria-label="Filters" className="panel mt-8 flex flex-col gap-5">

@@ -16,7 +16,7 @@ export function PlanBanner({ destinationId }: { destinationId: string }) {
   const photo = destinationPhoto(destinationId);
   if (!photo) return null;
   return (
-    <div className="-mx-5 -mt-5 aspect-[16/9] overflow-hidden rounded-t-[1.05rem] bg-mist">
+    <div className="-mx-5 -mt-5 aspect-[4/3] overflow-hidden rounded-t-[0.55rem] bg-mist">
       <Image
         src={photo.src}
         alt={photo.alt}
@@ -39,11 +39,11 @@ export function PlanThumb({ destinationId }: { destinationId: string }) {
     <Image
       src={photo.src}
       alt={photo.alt}
-      width={64}
-      height={64}
-      sizes="64px"
+      width={112}
+      height={112}
+      sizes="112px"
       loading="lazy"
-      className="size-16 shrink-0 rounded-xl object-cover"
+      className="size-28 shrink-0 rounded-md object-cover"
       style={{ objectPosition: PHOTO_FOCUS[destinationId] ?? "50% 50%" }}
     />
   );

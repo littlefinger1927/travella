@@ -1,5 +1,7 @@
 "use client";
 
+import { Print } from "@/components/Print";
+import { PHOTOS } from "@/lib/photos";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -119,6 +121,7 @@ function PlanBuilder() {
     <main className="page flex-1 pb-20">
       {/* The questions sit in one centred column; the three results use the full width. */}
       <div className={`pt-4 lg:pt-8 ${result ? "" : "mx-auto max-w-3xl"}`}>
+        {!result && <Print photo={PHOTOS.reykjavik} note="Somewhere north?" date="11 03" sizes="290px" className="float-right mb-4 ml-6 hidden w-72 rotate-3 sm:block" />}
         <h1 className="display text-[clamp(2.25rem,5vw,3.75rem)] leading-[1]">Plan a trip</h1>
         {!result && (
           <>
@@ -135,7 +138,7 @@ function PlanBuilder() {
           </>
         )}
         {prefilled && !result && (
-          <p role="status" className="mt-3 max-w-[34rem] rounded-xl bg-mist p-3 text-sm" data-testid="plan-prefilled">
+          <p role="status" className="mt-3 max-w-[34rem] rounded-xl bg-paper p-3 text-sm" data-testid="plan-prefilled">
             We filled in your answers from the destination finder. Check them and change anything. Food and access needs are never carried over, so you will be asked about them again.
           </p>
         )}

@@ -1,19 +1,13 @@
 import type { CSSProperties } from "react";
-import { Archivo, Caveat, Doto, Work_Sans } from "next/font/google";
-import Image from "next/image";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { HeroCalendar } from "@/components/HeroCalendar";
 import { HomeMyTripsLink } from "@/components/HomeMyTripsLink";
 import { VoteSummary } from "@/components/VoteSummary";
-import { PHOTOS, type Photo } from "@/lib/photos";
+import { Print } from "@/components/Print";
+import { PHOTOS } from "@/lib/photos";
 import type { Vote } from "@/lib/tally";
 import "./home.css";
-
-const display = Archivo({ variable: "--font-prints-display", subsets: ["latin"], axes: ["wdth"] });
-const body = Work_Sans({ variable: "--font-prints-body", subsets: ["latin"] });
-const stamp = Doto({ variable: "--font-prints-stamp", subsets: ["latin"], weight: "900" });
-const caption = Caveat({ variable: "--font-prints-caption", subsets: ["latin"], weight: "700" });
 
 const PEOPLE = ["Maya", "Leo", "Priya", "Sam", "Noor"];
 const MEMBERS = PEOPLE.map((name, i) => ({
@@ -32,79 +26,15 @@ const SAMPLE_VOTES: { member_id: string; vote: Vote; note: string | null }[] = [
 
 const h2 = "text-[clamp(2rem,4.4vw,3.25rem)]";
 
-/** A photo as a print: the picture, an orange camera date, and a handwritten line. */
-function Print({
-  photo,
-  note,
-  date,
-  className,
-  style,
-  sizes,
-  ratio = "4 / 3",
-  eager = false,
-}: {
-  photo: Photo;
-  note: string;
-  date: string;
-  className?: string;
-  style?: CSSProperties;
-  sizes: string;
-  ratio?: string;
-  eager?: boolean;
-}) {
-  return (
-    <figure className={`print ${className ?? ""}`} style={style}>
-      <div className="relative overflow-hidden" style={{ aspectRatio: ratio }}>
-        <Image src={photo.src} alt={photo.alt} fill sizes={sizes} preload={eager} className="object-cover" />
-        <span className="date" aria-hidden>
-          {date}
-        </span>
-      </div>
-      <figcaption className="caption">{note}</figcaption>
-    </figure>
-  );
-}
-
 export default function Home() {
   return (
-    <main className={`prints page flex-1 pb-16 ${display.variable} ${body.variable} ${stamp.variable} ${caption.variable}`}>
-      <section className="grid gap-x-12 gap-y-4 pt-1 pb-14 sm:gap-y-6 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[1fr_1.05fr] lg:content-center lg:pb-20">
+    <main className="prints page flex-1 pb-16 text-paper">
+      <section className="grid gap-x-12 gap-y-4 pt-1 pb-14 sm:gap-y-6 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[0.82fr_1.18fr] lg:content-center lg:pb-20">
         <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
           <h1 className="text-[clamp(2.4rem,6vw,4.75rem)]">Get the trip out of the group chat.</h1>
           <p className="mt-4 max-w-[30rem] text-lg leading-snug">
             Pick dates, vote on plans and split costs. Friends join with one link.
           </p>
-        </div>
-
-        <div className="relative mx-auto aspect-square w-full max-w-[34rem] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:aspect-square lg:self-center">
-          <span className="tape left-[24%] top-0 -rotate-6" aria-hidden />
-          <Print
-            photo={PHOTOS.lisbon}
-            note="Lisbon?"
-            date="06 06"
-            eager
-            sizes="(min-width: 1024px) 340px, 65vw"
-            className="drop !absolute date-left left-0 top-[2%] w-[57%]"
-            style={{ "--r": "-6deg", "--d": "80ms" } as CSSProperties}
-          />
-          <Print
-            photo={PHOTOS.tokyo}
-            note="Tokyo??"
-            date="10 14"
-            eager
-            sizes="(min-width: 1024px) 290px, 55vw"
-            className="drop !absolute right-0 top-[15%] w-[50%]"
-            style={{ "--r": "7deg", "--d": "200ms" } as CSSProperties}
-          />
-          <Print
-            photo={PHOTOS.bali}
-            note="Priya's pick"
-            date="08 21"
-            eager
-            sizes="(min-width: 1024px) 320px, 60vw"
-            className="drop !absolute bottom-0 left-[23%] w-[53%]"
-            style={{ "--r": "3deg", "--d": "320ms" } as CSSProperties}
-          />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-2 lg:self-start">
@@ -131,6 +61,37 @@ export default function Home() {
             <HomeMyTripsLink />
           </div>
         </div>
+        <div className="relative -mx-2 mt-2 aspect-[5/6] sm:mx-auto sm:w-full sm:max-w-[36rem] lg:mt-0 lg:aspect-[11/12] lg:max-w-[40rem] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:aspect-square lg:self-center">
+          <span className="tape left-[28%] -top-2 -rotate-6" aria-hidden />
+          <Print
+            photo={PHOTOS.lisbon}
+            note="Lisbon?"
+            date="06 06"
+            eager
+            sizes="(min-width: 1024px) 440px, 70vw"
+            className="drop !absolute date-left left-0 top-0 w-[68%]"
+            style={{ "--r": "-6deg", "--d": "80ms" } as CSSProperties}
+          />
+          <Print
+            photo={PHOTOS.tokyo}
+            note="Tokyo??"
+            date="10 14"
+            eager
+            sizes="(min-width: 1024px) 400px, 64vw"
+            className="drop !absolute date-top right-0 top-[22%] w-[64%]"
+            style={{ "--r": "7deg", "--d": "200ms" } as CSSProperties}
+          />
+          <Print
+            photo={PHOTOS.bali}
+            note="Priya's pick"
+            date="08 21"
+            eager
+            sizes="(min-width: 1024px) 420px, 66vw"
+            className="drop !absolute bottom-0 left-[18%] w-[60%]"
+            style={{ "--r": "3deg", "--d": "320ms" } as CSSProperties}
+          />
+        </div>
+
       </section>
 
       <section className="grid items-center gap-8 py-14 lg:grid-cols-2 lg:gap-16">
@@ -184,7 +145,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="grid items-center gap-10 py-14 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
+      <section className="grid items-center gap-10 py-14 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
         <div>
           <h2 className={h2}>Pick the dates. Pick the plan.</h2>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -199,7 +160,7 @@ export default function Home() {
           note="Same time next year?"
           date="06 07"
           ratio="3 / 2"
-          sizes="(min-width: 1024px) 560px, 100vw"
+          sizes="(min-width: 1024px) 660px, 100vw"
           className="rotate-1"
         />
       </section>
