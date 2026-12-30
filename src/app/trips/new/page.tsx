@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ensureGuestSession, messageOf } from "@/lib/session";
 import { validateTripInput } from "@/lib/tripInput";
@@ -12,6 +12,13 @@ export default function NewTripPage() {
   const router = useRouter();
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const destination = useRef<HTMLInputElement>(null);
+
+  // The home page asks "Where to?" and passes the answer here.
+  useEffect(() => {
+    const to = new URLSearchParams(window.location.search).get("to");
+    if (to && destination.current && !destination.current.value) destination.current.value = to.slice(0, 120);
+  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -78,7 +85,7 @@ export default function NewTripPage() {
           </label>
           <label className="lbl">
             Where to (rough idea is fine)
-            <input name="destination" className={field} placeholder="e.g. Lisbon" maxLength={120} autoComplete="off" />
+            <input ref={destination} name="destination" className={field} placeholder="e.g. Lisbon" maxLength={120} autoComplete="off" />
           </label>
           <div className="flex flex-col gap-5 sm:flex-row">
             <label className="lbl min-w-0 flex-1">

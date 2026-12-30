@@ -1,0 +1,163 @@
+/*
+  Home page, "holiday prints" look: photos and product cards laid out like prints on a
+  bottle-green table. Everything is scoped to .prints so other pages are untouched.
+*/
+body:has(.prints) {
+  --table: #123d32;
+  --print: #fffdf7;
+  --stamp: #ff8a1f;
+  --tape: #f4d35e;
+  background: var(--table);
+  color: var(--print);
+  font-family: var(--font-prints-body), ui-sans-serif, system-ui, sans-serif;
+}
+html:has(.prints) {
+  background: #123d32;
+}
+
+/* The shared header, on the green table. The name replaces the dots. */
+body:has(.prints) header svg {
+  display: none;
+}
+body:has(.prints) header .display {
+  display: inline;
+  color: var(--print);
+  font-family: var(--font-prints-display), ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: 1.6rem;
+}
+body:has(.prints) header nav a {
+  color: var(--print);
+}
+body:has(.prints) :is(header, .prints) :focus-visible {
+  outline-color: var(--tape);
+}
+
+.prints h1,
+.prints h2 {
+  font-family: var(--font-prints-display), ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 112%;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+/* A print: white card with a wide bottom edge. Inside it the usual tokens turn ink and green. */
+.prints .print {
+  --ink: #14251f;
+  --ink-soft: #46584f;
+  --cobalt: #123d32;
+  --cobalt-deep: #0b2b23;
+  --mist: #edf0ea;
+  --line: rgb(20 37 31 / 0.16);
+  position: relative;
+  background: #fffdf7;
+  color: var(--ink);
+  padding: 0.6rem 0.6rem 0.5rem;
+  border-radius: 3px;
+  box-shadow: 0 18px 36px -14px rgb(0 0 0 / 0.55);
+}
+.prints .print .panel {
+  border: 0;
+  border-radius: 0;
+  padding: 0.5rem;
+  background: transparent;
+}
+.prints .print .hero-cell {
+  border-radius: 4px !important;
+}
+.prints .print .field,
+.prints .print .btn {
+  border-radius: 6px;
+}
+.prints .caption {
+  font-family: var(--font-prints-caption), cursive;
+  font-weight: 700;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  padding-top: 0.35rem;
+}
+.prints .date {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.35rem;
+  font-family: var(--font-prints-stamp), ui-monospace, monospace;
+  font-weight: 900;
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+  color: #ff8a1f;
+  text-shadow: 0 0 6px rgb(0 0 0 / 0.65);
+}
+.prints .date-left .date {
+  right: auto;
+  left: 0.6rem;
+}
+.prints .tape {
+  position: absolute;
+  z-index: 5;
+  width: 6rem;
+  height: 1.6rem;
+  background: #f4d35e;
+}
+
+/* The one authored moment: the three prints land on the table. */
+.prints .drop {
+  transform: rotate(var(--r));
+  animation: print-drop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d);
+}
+@keyframes print-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) rotate(calc(var(--r) * 2.2)) scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--r));
+  }
+}
+
+/* Orange action and the start form. */
+.prints .btn-stamp {
+  background: #ff8a1f;
+  color: #1b1206;
+  font-family: var(--font-prints-display), ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 112%;
+  font-weight: 900;
+  font-size: 1.15rem;
+  min-height: 3.4rem;
+  border-radius: 10px;
+}
+.prints .btn-stamp:hover {
+  background: #ff9d45;
+}
+.prints .start {
+  background: #fffdf7;
+  color: #123d32;
+  border-radius: 16px;
+  padding: 0.9rem;
+}
+.prints .start input {
+  width: 100%;
+  min-height: 3.25rem;
+  min-width: 0;
+  border: 2px solid #123d32;
+  border-radius: 10px;
+  background: #fffdf7;
+  color: #14251f;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-weight: 600;
+}
+.prints .start :focus-visible {
+  outline-color: #123d32;
+}
+.prints .link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
