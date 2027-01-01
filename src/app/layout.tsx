@@ -2,14 +2,13 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Archivo, Caveat, Doto, Work_Sans } from "next/font/google";
 import { PrimaryNav } from "@/components/PrimaryNav";
+import { DESCRIPTION, SHARE_IMAGE } from "@/lib/share";
 import "./globals.css";
 
 const display = Archivo({ variable: "--font-display", subsets: ["latin"], axes: ["wdth"] });
 const body = Work_Sans({ variable: "--font-body", subsets: ["latin"] });
 const stamp = Doto({ variable: "--font-stamp", subsets: ["latin"], weight: "900" });
 const caption = Caveat({ variable: "--font-caption", subsets: ["latin"], weight: "700" });
-
-const DESCRIPTION = "Plan group trips together: free days, votes, plans and a shared budget.";
 
 // Used only to turn the social preview image path into a full address. Set it to the real site address when hosted.
 export const metadata: Metadata = {
@@ -22,13 +21,13 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     siteName: "Travella",
     type: "website",
-    images: [{ url: "/photos/home-friends.jpg", width: 1600, height: 1067, alt: "Two friends sitting on a car roof, watching the sunset." }],
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "Travella",
     description: DESCRIPTION,
-    images: ["/photos/home-friends.jpg"],
+    images: [SHARE_IMAGE.url],
   },
 };
 
