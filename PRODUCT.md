@@ -32,7 +32,7 @@ Invite links arrive in group chats and open on phones. Screens: home, plan a tri
 ## Brand Commitments
 
 - Name: Travella.
-- Everything else visual (colours, fonts, logo mark, layouts) is open for the 2026-12 redesign.
+- The visual system is the "holiday prints" look recorded in DESIGN.md.
 
 ## Evidence on Hand
 
