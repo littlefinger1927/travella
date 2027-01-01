@@ -60,6 +60,7 @@ function subscribeSaved(cb: () => void) {
 }
 const savedSnapshot = () => JSON.stringify(savedStore().read());
 const savedServerSnapshot = () => "[]";
+const subscribeNothing = () => () => {};
 
 type TripRow = {
   id: string;
@@ -147,6 +148,8 @@ function Explore() {
   // Phones only: the filters fold away so that results are the first thing on screen.
   const [showFilters, setShowFilters] = useState(false);
   const countRef = useRef<HTMLParagraphElement>(null);
+  // False in the server's HTML: a choice made before the page can react to it would be silently undone.
+  const ready = useSyncExternalStore(subscribeNothing, () => true, () => false);
 
   function apply(nextFilters: ExploreFilters, nextSort: SortKey = sort) {
     setView({ filters: nextFilters, sort: nextSort });
@@ -265,15 +268,16 @@ function Explore() {
         {!destination && (
           <ul
             aria-label="Places"
-            className="-mx-5 mt-5 flex snap-x gap-4 overflow-x-auto px-5 pb-4 pt-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0"
+            className="-mx-5 mt-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-4 pt-1"
           >
             {DESTINATIONS.map((d) => {
               const photo = destinationPhoto(d.id);
               if (!photo) return null;
               return (
-                <li key={d.id} className="w-60 shrink-0 snap-start sm:w-auto">
+                <li key={d.id} className="w-60 shrink-0 snap-start sm:w-72">
                   <button
                     type="button"
+                    disabled={!ready}
                     aria-label={`Show activities in ${d.name}`}
                     onClick={() => apply({ ...filters, destinationId: d.id }, sort)}
                     className="print block w-full cursor-pointer text-left"
@@ -283,7 +287,7 @@ function Explore() {
                         src={photo.src}
                         alt=""
                         fill
-                        sizes="(min-width: 640px) 360px, 240px"
+                        sizes="(min-width: 640px) 288px, 240px"
                         className="object-cover"
                         style={{ objectPosition: PHOTO_FOCUS[d.id] ?? "50% 50%" }}
                       />
@@ -298,6 +302,7 @@ function Explore() {
       </div>
 
       <section aria-label="Filters" className="panel mt-8 flex flex-col gap-5">
+        <fieldset disabled={!ready} className="contents">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="lbl sm:col-span-2 lg:col-span-1">
             Search
@@ -414,6 +419,7 @@ function Explore() {
             </select>
           </label>
         </div>
+        </fieldset>
       </section>
 
       <div className="mt-6 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
