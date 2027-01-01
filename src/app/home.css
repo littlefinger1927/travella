@@ -1,0 +1,85 @@
+/* Home page only: the prints sit straight on the table, with no paper sheet. */
+
+.prints h1,
+.prints h2 {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 112%;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.prints .print {
+  color: var(--ink);
+}
+.prints .print .panel {
+  border: 0;
+  box-shadow: none;
+  padding: 0.5rem;
+  background: transparent;
+}
+.prints .print .hero-cell {
+  border-radius: 4px !important;
+}
+
+/* The one authored moment: the three prints land on the table. */
+.prints .drop {
+  transform: rotate(var(--r));
+  animation: print-drop 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d);
+}
+@keyframes print-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) rotate(calc(var(--r) * 2.2)) scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--r));
+  }
+}
+
+.prints .btn-stamp {
+  background: var(--stamp);
+  color: #1b1206;
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 112%;
+  font-weight: 900;
+  font-size: 1.15rem;
+  min-height: 3.4rem;
+  border-radius: 10px;
+}
+.prints .btn-stamp:hover {
+  background: #ff9d45;
+}
+.prints .start {
+  background: var(--paper);
+  color: var(--cobalt-deep);
+  border-radius: 16px;
+  padding: 0.9rem;
+}
+.prints .start input {
+  width: 100%;
+  min-height: 3.25rem;
+  min-width: 0;
+  border: 2px solid var(--cobalt-deep);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0 0.9rem;
+  font: inherit;
+  font-weight: 600;
+}
+.prints .link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Tilted prints may poke past the edge for a moment; never let that scroll the page sideways. */
+.prints {
+  overflow-x: clip;
+}

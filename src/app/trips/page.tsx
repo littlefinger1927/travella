@@ -1,7 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { PHOTO_FOCUS } from "@/components/planner/PlanPhoto";
+import { destinationPhoto } from "@/lib/photos";
+import { destinationIdFor } from "@/lib/tripHeader";
 import { EmptySuitcase } from "@/components/figures/EmptySuitcase";
 import { loadMyTrips, type MyTripsResult } from "@/lib/myTripsApi";
 import { MY_TRIPS_LIMIT, STATUS_TEXT, tripDatesText } from "@/lib/myTrips";
@@ -104,8 +108,9 @@ function MyTrips({ ready }: { ready: boolean }) {
                 <Link
                   href={`/trips/${t.id}`}
                   data-testid="my-trip"
-                  className="panel block no-underline transition-colors hover:border-[var(--line-strong)]"
+                  className="panel block overflow-hidden no-underline transition-colors hover:border-[var(--line-strong)]"
                 >
+                  <TripPhoto destination={t.destination} />
                   <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                     <span className="display text-xl">{t.name}</span>
                     <span className="chip">{STATUS_TEXT[t.status]}</span>
@@ -142,5 +147,23 @@ function MyTrips({ ready }: { ready: boolean }) {
         </p>
       )}
     </main>
+  );
+}
+
+function TripPhoto({ destination }: { destination: string | null }) {
+  const id = destinationIdFor(destination ?? "");
+  const photo = destinationPhoto(id);
+  if (!photo) return null;
+  return (
+    <span className="relative -mx-5 -mt-5 mb-4 block aspect-[16/9] bg-mist sm:aspect-[21/9]">
+      <Image
+        src={photo.src}
+        alt=""
+        fill
+        sizes="(min-width: 800px) 768px, 100vw"
+        className="object-cover"
+        style={{ objectPosition: PHOTO_FOCUS[id!] ?? "50% 50%" }}
+      />
+    </span>
   );
 }

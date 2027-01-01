@@ -1,22 +1,26 @@
 @import "tailwindcss";
 
 /*
-  TRAVELLA design tokens.
-  Idea: every traveler is a color. People, calendar pips and votes share the same colors,
-  so "who" reads at a glance. Lemon is reserved for meaning: everyone is free, it is confirmed.
+  TRAVELLA design tokens, "holiday prints".
+  The trip is laid out like the prints you bring home: a bottle-green table, pages and cards of
+  print paper, an orange camera date stamp for the main action and a strip of yellow tape.
+  Every traveler is still a colour, and lemon is reserved for meaning: everyone free, confirmed.
 */
 :root {
-  --mist: #f2f5f8; /* page */
-  --paper: #ffffff; /* surfaces */
-  --ink: #0e1a33; /* text */
-  --ink-soft: #46506a; /* secondary text */
-  --line: rgb(14 26 51 / 0.14);
-  --line-strong: rgb(14 26 51 / 0.5);
-  --cobalt: #2147c8; /* actions */
-  --cobalt-deep: #1a39a3;
-  --cobalt-soft: #e3eafb;
-  --lemon: #f7d84a; /* everyone free, confirmed */
-  --lemon-soft: #fdf3c4;
+  --table: #123d32; /* behind everything */
+  --mist: #edf0ea; /* the sheet a page is written on */
+  --paper: #fffdf7; /* prints and cards */
+  --ink: #14251f; /* text */
+  --ink-soft: #46584f; /* secondary text */
+  --line: rgb(20 37 31 / 0.14);
+  --line-strong: rgb(20 37 31 / 0.5);
+  --cobalt: #1d6a52; /* links, selection, focus (bottle green; the name stays for the classes that use it) */
+  --cobalt-deep: #123d32;
+  --cobalt-soft: #dcece4;
+  --stamp: #ff8a1f; /* main action */
+  --tape: #f4d35e;
+  --lemon: #f4d35e; /* everyone free, confirmed */
+  --lemon-soft: #fbf0c3;
   --chili: #b83a27; /* down votes, errors */
   --chili-soft: #fbe4df;
   color-scheme: light;
@@ -40,11 +44,11 @@
 }
 
 html {
-  background: var(--mist);
+  background: var(--table);
 }
 
 body {
-  background: var(--mist);
+  background: var(--table);
   color: var(--ink);
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   font-size: 1rem;
@@ -87,8 +91,78 @@ h3 {
 
   .display {
     font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+    font-stretch: 112%;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+
+  /* Every page but the home page is a sheet of paper lying on the table. */
+  main.page:not(.prints) {
+    background: var(--mist);
+    padding-top: 1rem;
+  }
+  @media (min-width: 640px) {
+    main.page:not(.prints) {
+      border-radius: 14px;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 24px 60px -30px rgb(0 0 0 / 0.6);
+    }
+  }
+
+  /* The header sits on the table. */
+  .site-header {
+    color: var(--paper);
+  }
+  .site-header :focus-visible,
+  .prints :focus-visible {
+    outline-color: var(--tape);
+  }
+  .prints .print :focus-visible,
+  .prints .start :focus-visible {
+    outline-color: var(--cobalt);
+  }
+
+  /* A print: white card with a wide bottom edge. */
+  .print {
+    position: relative;
+    background: var(--paper);
+    color: var(--ink);
+    padding: 0.6rem 0.6rem 0.5rem;
+    border-radius: 3px;
+    box-shadow: 0 18px 36px -14px rgb(0 0 0 / 0.45);
+  }
+  .print .caption {
+    font-family: var(--font-caption), cursive;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    font-size: 1.35rem;
+    line-height: 1.1;
+    padding-top: 0.35rem;
+  }
+  .print .date {
+    position: absolute;
+    right: 0.6rem;
+    bottom: 0.35rem;
+    font-family: var(--font-stamp), ui-monospace, monospace;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: 0.04em;
+    color: var(--stamp);
+    text-shadow: 0 0 6px rgb(0 0 0 / 0.65);
+  }
+  .date-left .date {
+    right: auto;
+    left: 0.6rem;
+  }
+  .date-top .date {
+    bottom: auto;
+    top: 0.35rem;
+  }
+  .tape {
+    position: absolute;
+    z-index: 5;
+    width: 6rem;
+    height: 1.6rem;
+    background: var(--tape);
   }
 
   /* Buttons */
@@ -118,11 +192,12 @@ h3 {
     cursor: not-allowed;
   }
   .btn-primary {
-    background: var(--cobalt);
-    color: #fff;
+    background: var(--stamp);
+    color: #1b1206;
+    font-weight: 700;
   }
   .btn-primary:hover:not(:disabled) {
-    background: var(--cobalt-deep);
+    background: #ff9d45;
   }
   .btn-quiet {
     background: var(--paper);
@@ -161,14 +236,14 @@ h3 {
     width: 100%;
     min-height: 2.75rem;
     padding: 0.55rem 0.85rem;
-    border: 1.5px solid rgb(14 26 51 / 0.55);
+    border: 1.5px solid rgb(20 37 31 / 0.55);
     border-radius: 0.8rem;
     background: var(--paper);
     color: var(--ink);
     font: inherit;
   }
   .field::placeholder {
-    color: rgb(14 26 51 / 0.6);
+    color: rgb(20 37 31 / 0.6);
   }
   .field:hover {
     border-color: var(--line-strong);
@@ -188,8 +263,9 @@ h3 {
   /* Surfaces */
   .panel {
     background: var(--paper);
-    border: 1.5px solid var(--line);
-    border-radius: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    box-shadow: 0 12px 26px -18px rgb(20 37 31 / 0.45);
     padding: 1.25rem;
   }
   .note {

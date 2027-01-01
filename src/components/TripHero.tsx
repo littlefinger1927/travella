@@ -26,42 +26,39 @@ export function TripHero({ name, destination, dates, start, end, cancelled, peop
   const photo = destinationPhoto(id);
   const left = cancelled ? null : countdown(start, end, localToday());
   return (
-    <header
-      className={`mb-8 mt-2 overflow-hidden rounded-[1.75rem] bg-cobalt-deep text-white ${photo ? "lg:grid lg:grid-cols-[1.15fr_1fr]" : ""}`}
-      style={{ ["--ring" as string]: "var(--cobalt-deep)" }}
-    >
+    <header className="print mb-8 mt-1 !p-2 sm:!p-3">
       {photo && (
-        <div className="relative aspect-[2/1] lg:order-last lg:aspect-auto lg:min-h-full">
+        <div className="relative aspect-[4/3] overflow-hidden sm:aspect-[2/1] lg:aspect-[21/9]">
           <Image
             src={photo.src}
             alt={photo.alt}
             fill
             preload
-            sizes="(min-width: 1024px) 560px, 100vw"
+            sizes="(min-width: 1152px) 1060px, 100vw"
             className="object-cover"
             style={{ objectPosition: PHOTO_FOCUS[id!] ?? "50% 50%" }}
           />
         </div>
       )}
-      <div className="flex min-w-0 flex-col gap-6 px-6 py-7 sm:px-10 sm:py-10">
-        <div>
-          <h1 className="display break-words text-[clamp(2.25rem,5vw,3.75rem)] leading-[0.98]" data-testid="trip-name">
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-8 gap-y-4 px-2 pb-2 pt-4 sm:px-4">
+        <div className="min-w-0">
+          <h1 className="display break-words text-[clamp(2.25rem,5vw,3.5rem)] leading-[0.98]" data-testid="trip-name">
             {name}
           </h1>
-          <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-lg text-white/85">
+          <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-lg text-ink-soft">
             {destination && <span>{destination}</span>}
             <span>{dates ?? "Dates not chosen yet"}</span>
           </p>
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           {left && (
-            <p className="display tnum text-[clamp(2rem,4vw,2.75rem)] leading-none text-lemon" data-testid="trip-countdown">
+            <p className="display tnum text-[clamp(1.75rem,4vw,2.5rem)] leading-none text-cobalt" data-testid="trip-countdown">
               {left}
             </p>
           )}
           <div className="flex shrink-0 items-center gap-3">
             <AvatarStack people={people} size={44} />
-            <span className="text-sm font-semibold text-white/85">{people.length} going</span>
+            <span className="text-sm font-semibold text-ink-soft">{people.length} going</span>
           </div>
         </div>
       </div>

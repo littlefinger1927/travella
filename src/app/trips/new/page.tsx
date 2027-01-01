@@ -1,7 +1,9 @@
 "use client";
 
+import { Print } from "@/components/Print";
+import { PHOTOS } from "@/lib/photos";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ensureGuestSession, messageOf } from "@/lib/session";
 import { validateTripInput } from "@/lib/tripInput";
@@ -12,6 +14,13 @@ export default function NewTripPage() {
   const router = useRouter();
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const destination = useRef<HTMLInputElement>(null);
+
+  // The home page asks "Where to?" and passes the answer here.
+  useEffect(() => {
+    const to = new URLSearchParams(window.location.search).get("to");
+    if (to && destination.current && !destination.current.value) destination.current.value = to.slice(0, 120);
+  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -63,6 +72,7 @@ export default function NewTripPage() {
             <li>Everyone marks the days they are free.</li>
             <li>Vote on places, then lock the plan.</li>
           </ol>
+          <Print photo={PHOTOS["home-friends"]} note="Next summer?" date="07 12" ratio="3 / 2" sizes="560px" className="mt-10 hidden -rotate-2 lg:block" />
         </div>
         <form onSubmit={onSubmit} noValidate className="panel flex flex-col gap-5">
           <label className="lbl">
@@ -78,7 +88,7 @@ export default function NewTripPage() {
           </label>
           <label className="lbl">
             Where to (rough idea is fine)
-            <input name="destination" className={field} placeholder="e.g. Lisbon" maxLength={120} autoComplete="off" />
+            <input ref={destination} name="destination" className={field} placeholder="e.g. Lisbon" maxLength={120} autoComplete="off" />
           </label>
           <div className="flex flex-col gap-5 sm:flex-row">
             <label className="lbl min-w-0 flex-1">
