@@ -198,4 +198,4 @@ One authored moment on the home page: the three prints drop onto the table. The 
 - **Don't** add small all-caps labels above headings.
 - **Don't** tilt panels, forms or text blocks.
 
-Known leftover: the app icons and favicon still show the old three-dot mark.
+The app icon and favicon are a taped print on the table green, drawn by `scripts/generate-icons.mjs`.
